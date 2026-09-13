@@ -1,0 +1,57 @@
+# Core Design — Fizzarium
+
+**Status:** Locked (v1 scope)
+**Scope target:** One escalation phase, 30–45 min playtime per session, extensible later
+
+## Design pillars (why this genre, why this game)
+1. Relaxing — no performance anxiety, no fail states that punish neglect
+2. Satisfying play → upgrade → repeat loop
+3. Easy access — no tutorial, no reading required to understand what to do
+4. Built-in replayability via a prestige-style structure, not bolted on after launch
+
+## Sensory direction
+- Ambient nature sounds — rain, water — are core to the mood, not decoration
+- Satisfying audio-visual feedback on every action (feeding, growth, currency gain)
+- Automation fantasy: hand-tending early → self-sustaining pond late
+
+## Core fantasy
+A contained aquarium/pond you tend and grow. Sun arcs overhead during the day, feeding plant growth. Fish placed in the pond eat nearby plants to produce currency. At night, rain begins, each fish tucks itself under a plant and falls asleep, and the day closes.
+
+Explicitly *not* a fire/burning theme (avoids reading as a reskin of the reference game, *My Fire Is Bigger Than Yours*), though a light sun/heat mechanic is retained for plant growth.
+
+## Interaction model
+- **Drag & place.** Seeds and fish are dragged from an inventory/tray onto a grid inside the pond.
+- Early game is fully hand-tended: player manually plants seeds and drags food to fish.
+- Later game introduces automation (auto-planter, auto-feeder) — same objects, less manual input, per the automation pillar.
+
+## The day cycle (replaces a hard "run")
+- A day is **real-time**, roughly 2–4 minutes; a session covers several days.
+- Day: sun moves across the sky, plants grow, fish are fed by hand (or automated later), fish eat plants for currency.
+- Night trigger: as the cycle ends, rain begins, each fish swims under a plant and falls asleep — a calm, telegraphed close, not a countdown or threat.
+- **Nothing is destroyed at day's end.** The pond persists exactly as it was left — plants stay grown, fish remain in place.
+
+## Carry-over rules
+| Element | Behaviour across days |
+|---|---|
+| Plants | Persist permanently once placed; continue growing if immature |
+| Fish | Persist permanently once placed; hunger resets each morning |
+| Currency earned that day | Converts to spendable shop currency at night — this is the "cash out" beat, without any loss |
+| Shop upgrades | Permanent, carry forward always |
+
+## Prestige, reframed
+Rather than a separate harsh reset layered on top, **each day *is* a light prestige cycle**: earn → cash in → upgrade → repeat, with the pond itself standing as visible long-term progress. This satisfies the "replayability via prestige" pillar without a second, harsher system for v1.
+
+A bigger optional reset (empty the pond for a permanent multiplier + unlock new species) is a natural **post-v1 extension**, once there's enough accumulated progression to make resetting meaningful — not required to ship the first escalation phase.
+
+## Explicitly deferred
+- Full prestige/reset-for-multiplier system (post-v1)
+- Multiple escalation phases beyond the first
+- Automation beyond auto-feeder/auto-planter (e.g. full self-managing pond)
+- Any punishing or fail-state mechanic (deliberately excluded from design, not just deferred)
+- UI/UX visual polish — functional only for now
+- Mobile/portrait considerations (tech stack already flags this as a later port)
+
+## Open questions for next session
+- Exact plant → fish → currency conversion values (candidate for the Java balance simulator)
+- Number and variety of plant/fish tiers for the first escalation phase
+- Shop structure: flat upgrade list vs. branching tree (reference game uses a branching tech tree)

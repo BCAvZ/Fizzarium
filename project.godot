@@ -1,0 +1,22 @@
+; Engine configuration file.
+; Scaffolded by hand for Session 1.
+; `config/features` is deliberately omitted — Godot writes it on first save to
+; match whichever 4.x is installed, avoiding a version-mismatch warning.
+
+config_version=5
+
+[application]
+
+config/name="Fizzarium"
+config/description="A relaxing incremental aquarium game. Plant, feed, earn, sleep, repeat."
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
