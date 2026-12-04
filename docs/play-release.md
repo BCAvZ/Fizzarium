@@ -13,14 +13,13 @@ So: the earliest public launch is ~3 weeks after the closed test starts. Start i
 with whatever build exists. Testers get every update automatically.
 
 ## One-time setup (Bart)
-1. Create the Play Console account as **IzzyProductions** (personal, $25, ID check).
+1. Create the Play Console account as **Izzy Productions** (personal, $25, ID check).
 2. Add 3 repo secrets (GitHub > Settings > Secrets and variables > Actions), values in the
    project files `fizzarium/play-upload-key/`:
    `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`.
    Keep a backup of that folder somewhere private (password manager / USB).
 3. Enable GitHub Pages: Settings > Pages > Deploy from branch `main`, folder `/docs`.
    Privacy policy is then at https://bcavz.github.io/Fizzarium/privacy-policy/
-4. Replace `CONTACT_EMAIL` in `docs/privacy-policy.md` and `store/listing/en-US.md`.
 
 ## First upload (starts the 14-day clock)
 1. Play Console > Create app: name Fizzarium, Game, Free.

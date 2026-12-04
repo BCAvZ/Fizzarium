@@ -7,7 +7,7 @@ permalink: /privacy-policy/
 
 _Last updated: 4 December 2026_
 
-Fizzarium is a free game by **IzzyProductions**.
+Fizzarium is a free game by **Izzy Productions**.
 
 **Fizzarium does not collect, store or share any personal data.**
 
@@ -20,4 +20,4 @@ Fizzarium is a free game by **IzzyProductions**.
 If this ever changes, for example if ads or online features are added, this
 page will be updated before that version is released.
 
-**Contact:** CONTACT_EMAIL
+**Contact:** izzyproductionsstudio@gmail.com

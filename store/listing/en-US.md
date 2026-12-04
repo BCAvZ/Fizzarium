@@ -25,7 +25,7 @@ Feed Zzz well and it grows. Grow big enough and Zzz grabs Fi and leaps out of th
 • About 2 hours to finish, play at your own pace
 • No ads, no in-app purchases, no internet needed, no data collected
 
-Made by IzzyProductions.
+Made by Izzy Productions.
 
 ## Category
 Game > Casual   (alternative: Simulation)
@@ -34,7 +34,7 @@ Game > Casual   (alternative: Simulation)
 Casual, Idle, Relaxing, Cute, Offline
 
 ## Contact details
-Email: CONTACT_EMAIL (shown publicly on the store page)
+Email: izzyproductionsstudio@gmail.com (shown publicly on the store page)
 Privacy policy: https://bcavz.github.io/Fizzarium/privacy-policy/
 
 ## Graphics (files in store/)
