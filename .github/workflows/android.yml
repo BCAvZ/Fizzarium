@@ -75,8 +75,12 @@ jobs:
           fi
 
       - name: Import project
-        # First run builds the .godot/ import cache; export needs it.
-        run: ~/godot/godot --headless --path . --import
+        # Builds the .godot/ import cache; export needs it. Run twice: on a
+        # clean checkout scripts that preload sounds are parsed before those
+        # sounds are imported, so the first pass logs errors the second fixes.
+        run: |
+          ~/godot/godot --headless --path . --import || true
+          ~/godot/godot --headless --path . --import
 
       - name: Export debug APK
         env:

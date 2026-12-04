@@ -40,6 +40,17 @@ const FLICK_POWER := 6.0
 const FLICK_MAX_SPEED := 900.0
 ## Bubble wand countdown to the next automatic delivery.
 var _bubble_timer := 0.0
+## Rising air bubbles: x, y, speed, size. Ambient ones drift up from the
+## floor; bursts mark meals and splashes.
+var _bubbles: Array[Vector4] = []
+var _ambient_bubble_timer := 0.0
+const BUBBLE_TEX := preload("res://assets/sprites/bubble_small.png")
+const DECOR := {
+	"rock_a": preload("res://assets/sprites/rock_a.png"),
+	"rock_b": preload("res://assets/sprites/rock_b.png"),
+	"bg_seaweed_a": preload("res://assets/sprites/bg_seaweed_a.png"),
+	"bg_seaweed_c": preload("res://assets/sprites/bg_seaweed_c.png"),
+}
 
 
 func _ready() -> void:
@@ -75,6 +86,8 @@ func _process(delta: float) -> void:
 	darkness.color = Color.WHITE.lerp(Color(0.32, 0.38, 0.62), _dark)
 	_update_rain(delta)
 	_update_bubble_wand(delta)
+	_update_bubbles(delta)
+	Sfx.set_rain(_rain)
 	queue_redraw()
 
 
@@ -198,6 +211,7 @@ func _release_flick(point: Vector2) -> void:
 			# still does something friendly.
 			v = (fish.position - fruit.position).normalized() * 250.0
 	fruit.flick(v)
+	Sfx.play(&"swish", 0.12)
 	# The avatar turns to watch it go.
 	avatar.face(v.x)
 
@@ -212,9 +226,14 @@ func _perfect_kick(fruit: Fruit) -> Vector2:
 
 func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float) -> void:
 	var amount := maxi(1, int(round(GameState.feed_coins() * value_mult)))
+	Sfx.play(&"gulp", 0.1)
 	if trick_name != "":
 		amount *= GameState.balance.trick_shot_multiplier
 		FloatingText.spawn(self, at + Vector2(-40, -40), trick_name, Color("9dffb0"))
+		Sfx.play(&"trick", 0.0)
+		burst_bubbles(at, 10)
+	else:
+		Sfx.play(&"coin", 0.05)
 	GameState.add_coins(amount, true)
 	GameState.add_growth(value_mult)
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
@@ -316,8 +335,10 @@ func _try_plant(spot: int) -> void:
 	var cost := GameState.seed_cost(sd)
 	if not GameState.spend_coins(cost):
 		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
+		Sfx.play(&"click", 0.0, -4.0)
 		return
 	_add_plant(spot, sd)
+	Sfx.play(&"plant")
 	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
 	queue_redraw()
 
@@ -326,7 +347,52 @@ func _harvest(plant: Plant) -> Fruit:
 	var fruit := _add_fruit(Vector2.ZERO, plant.seed)
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
+	Sfx.play(&"harvest", 0.12)
 	return fruit
+
+
+## A puff of bubbles at a point (Zzz eating, a fruit splashing down).
+func burst_bubbles(at: Vector2, count: int) -> void:
+	for i in count:
+		_bubbles.append(Vector4(at.x + randf_range(-14, 14), at.y + randf_range(-8, 8), randf_range(70, 140), randf_range(0.35, 0.8)))
+
+
+func _update_bubbles(delta: float) -> void:
+	_ambient_bubble_timer -= delta
+	if _ambient_bubble_timer <= 0.0:
+		# A thin stream from the floor; a little more often in bigger worlds.
+		_ambient_bubble_timer = randf_range(0.5, 1.4) * 300.0 / data.bowl_radius
+		var spread := data.bowl_radius * 0.7
+		var p := floor_point(bowl_center.x + randf_range(-spread, spread))
+		_bubbles.append(Vector4(p.x, p.y - 6, randf_range(40, 70), randf_range(0.3, 0.6)))
+	var surface := water_surface_y()
+	for i in range(_bubbles.size() - 1, -1, -1):
+		var b := _bubbles[i]
+		b.y -= b.z * delta
+		b.x += sin(_time * 3.0 + b.y * 0.05) * 12.0 * delta
+		if b.y < surface + 4.0:
+			_bubbles.remove_at(i)
+		else:
+			_bubbles[i] = b
+
+
+## Rocks and pale background seaweed along the floor. Placed with a seeded
+## random generator so each world looks the same every time it loads.
+func _draw_decor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234 + GameState.world_index
+	var spread := data.bowl_radius * (0.8 if data.has_glass else 0.9)
+	var count := 3 + int(data.bowl_radius / 150.0)
+	for i in count:
+		var x := bowl_center.x + lerpf(-spread, spread, (i + rng.randf_range(0.1, 0.9)) / count)
+		var base := floor_point(x)
+		var is_rock := rng.randf() < 0.45
+		var key: String = ("rock_a" if rng.randf() < 0.5 else "rock_b") if is_rock else ("bg_seaweed_a" if rng.randf() < 0.5 else "bg_seaweed_c")
+		var tex: Texture2D = DECOR[key]
+		var k := rng.randf_range(0.35, 0.55) if is_rock else rng.randf_range(0.7, 1.1)
+		var tint := Color(1, 1, 1, 0.9) if is_rock else Color(0.75, 0.95, 1.0, 0.45)
+		var sz := tex.get_size() * k
+		draw_texture_rect(tex, Rect2(base.x - sz.x / 2.0, base.y - sz.y + 6.0, sz.x, sz.y), false, tint)
 
 
 ## Bubble wand automation: every few seconds by day, the ripe fruit nearest
@@ -347,6 +413,7 @@ func _update_bubble_wand(delta: float) -> void:
 		_bubble_timer = 0.5  # nothing ripe: check again soon
 		return
 	_harvest(best).bubble()
+	Sfx.play(&"bubble", 0.1)
 	_bubble_timer = GameState.bubble_interval()
 
 
@@ -491,6 +558,7 @@ func _draw() -> void:
 
 	draw_colored_polygon(_water_polygon(), data.water_color)
 	_draw_bed_leaf()
+	_draw_decor()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
 	if data.has_glass:
 		# Glass rim with an opening at the top (rain gets in, fruit can fly out),
@@ -510,6 +578,9 @@ func _draw() -> void:
 		if not plants.has(i):
 			draw_circle(spots[i], 12, Color(0.55, 0.42, 0.25, 0.5))
 			draw_circle(spots[i] + Vector2(0, -4), 5, Color("8a6a3a"))
+	for b in _bubbles:
+		var bs := BUBBLE_TEX.get_size() * b.w
+		draw_texture_rect(BUBBLE_TEX, Rect2(b.x - bs.x / 2.0, b.y - bs.y / 2.0, bs.x, bs.y), false, Color(1, 1, 1, 0.7))
 	# Rain streaks, plus little rings where drops hit the water surface.
 	var rain_color := Color(0.5, 0.62, 0.85, 0.6 * _rain).lerp(Color(0.85, 0.92, 1.0, 0.55 * _rain), _dark)
 	for d in _rain_drops:
@@ -590,6 +661,7 @@ func _floor_polygon() -> PackedVector2Array:
 ## Zzz swims to Fi, Fi climbs on, and Zzz leaps out of the top of the
 ## container toward the next world. Then the scene reloads into it.
 func _play_leap() -> void:
+	Sfx.play(&"leap", 0.0)
 	fish.scripted = true
 	fish.sleeping = false
 	avatar.set_process(false)

@@ -25,4 +25,5 @@ func _rebuild() -> void:
 		b.add_theme_color_override("font_color", sd.fruit_color.lightened(0.2))
 		b.add_theme_color_override("font_pressed_color", sd.fruit_color.lightened(0.5))
 		b.pressed.connect(GameState.select_seed.bind(sd))
+		b.pressed.connect(Sfx.play.bind(&"click", 0.0))
 		add_child(b)

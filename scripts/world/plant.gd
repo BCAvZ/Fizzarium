@@ -6,6 +6,7 @@ extends Node2D
 signal ripened
 
 const MAX_HEIGHT := 120.0
+const MAX_WIDTH := 64.0
 
 var spot_index := -1
 var seed: SeedData
@@ -51,14 +52,18 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var height := lerpf(14.0, MAX_HEIGHT, growth)
 	var sway := sin(_sway_time * 1.6) * 6.0 * growth
-	var green := seed.leaf_color.lightened(0.2).lerp(seed.leaf_color, growth)
-	# Two leaf blades drawn as curved polylines.
-	for side in [-1.0, 1.0]:
-		var pts := PackedVector2Array()
-		for i in 9:
-			var t := i / 8.0
-			pts.append(Vector2(side * 16.0 * t * t + sway * t * t, -height * t * (0.8 if side < 0 else 1.0)))
-		draw_polyline(pts, green, lerpf(4.0, 10.0, growth), true)
+	# The seaweed sprite is stretched to the plant's height and sheared for the
+	# sway (the base stays put, the top moves). Young plants are paler.
+	var tex := seed.plant_texture
+	var k := height / tex.get_height()
+	# Columns of the matrix: x axis (width), y axis (height + shear), origin.
+	# A sprite pixel at y = -tex height ends up `sway` px to the side.
+	# Width follows height, but wide sprites (coral) are capped so one plant
+	# doesn't swallow its neighbours.
+	var kx := minf(k * lerpf(0.55, 0.9, growth), MAX_WIDTH / tex.get_width())
+	draw_set_transform_matrix(Transform2D(Vector2(kx, 0), Vector2(-sway / tex.get_height(), k), Vector2.ZERO))
+	draw_texture(tex, Vector2(-tex.get_width() / 2.0, -tex.get_height()), Color(1, 1, 1, lerpf(0.6, 1.0, growth)))
+	draw_set_transform(Vector2.ZERO)
 	if growth >= 1.0 and fruit_progress > 0.05:
 		# Fruit swells as it ripens; glows a little when ready.
 		var r := lerpf(3.0, seed.fruit_radius, fruit_progress)

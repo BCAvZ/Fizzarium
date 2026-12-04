@@ -12,13 +12,14 @@ Add the row in the same commit as the asset.
 
 | Asset / pack | Author | Source | Licence | Attribution required |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| Fish Pack: `assets/sprites/*.png` (fish, seaweed, rocks, bubbles; cropped to content) | Kenney | https://kenney.nl/assets/fish-pack (fetched via the CC0 mirror github.com/shorepine/kenney) | CC0 1.0 | No |
 
 ## Audio
 
 | Asset / pack | Author | Source | Licence | Attribution required |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| Interface Sounds: `assets/audio/kenney_*.wav` | Kenney | https://kenney.nl/assets/interface-sounds (WAV copies from github.com/Calinou/kenney-interface-sounds) | CC0 1.0 | No |
+| `gulp`, `trick_chime`, `bubble`, `swish`, `rain_loop`, `water_loop` | Fizzarium (synthesized by `tools/make_sounds.py`) | this repo | CC0 1.0 (our own) | No |
 
 ## Fonts
 

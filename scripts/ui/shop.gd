@@ -45,6 +45,8 @@ func _make_row(up: UpgradeData) -> Control:
 		var cost := GameState.upgrade_cost(up)
 		button.text = "%d" % cost
 		button.disabled = GameState.coins < cost
-		button.pressed.connect(func(): GameState.buy_upgrade(up))
+		button.pressed.connect(func():
+			if GameState.buy_upgrade(up):
+				Sfx.play(&"buy", 0.0))
 	row.add_child(button)
 	return row
