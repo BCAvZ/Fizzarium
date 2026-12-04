@@ -65,13 +65,13 @@ func _ready() -> void:
 
 ## Plays a sound once. pitch_jitter adds a little random pitch so repeated
 ## sounds (harvesting a row of plants) don't sound like a machine gun.
-func play(sound: StringName, pitch_jitter := 0.06, volume_offset := 0.0) -> void:
+func play(sound: StringName, pitch_jitter := 0.06, volume_offset := 0.0, pitch := 1.0) -> void:
 	if not sfx_enabled or not SOUNDS.has(sound):
 		return
 	var player := _free_player()
 	player.stream = SOUNDS[sound]
 	player.volume_db = VOLUME.get(sound, 0.0) + volume_offset
-	player.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	player.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	player.play()
 
 

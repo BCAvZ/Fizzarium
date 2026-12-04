@@ -70,6 +70,7 @@ func _ready() -> void:
 	if GameState.loaded_sections.has(String(name)):
 		load_state(GameState.loaded_sections[String(name)])
 	GameState.leap_requested.connect(_play_leap)
+	GameState.phase_changed.connect(func(is_day): if not is_day: combo = 0)
 	if GameState.just_arrived:
 		GameState.just_arrived = false
 		_play_arrival()
@@ -224,15 +225,28 @@ func _perfect_kick(fruit: Fruit) -> Vector2:
 	return to_fish.normalized() * minf(to_fish.length() * Fruit.DRAG * 1.25, 1400.0)
 
 
-func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float) -> void:
+## Trick shots in a row build a combo: the 1st pays x2, the 2nd x3, up to
+## x6. A plain meal you fed (or Zzz snatched) breaks the chain; bubble-wand
+## meals don't count either way, so automation never punishes you.
+const MAX_COMBO := 5
+var combo := 0
+
+
+func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float, bubbled: bool) -> void:
 	var amount := maxi(1, int(round(GameState.feed_coins() * value_mult)))
 	Sfx.play(&"gulp", 0.1)
 	if trick_name != "":
-		amount *= GameState.balance.trick_shot_multiplier
-		FloatingText.spawn(self, at + Vector2(-40, -40), trick_name, Color("9dffb0"))
-		Sfx.play(&"trick", 0.0)
-		burst_bubbles(at, 10)
+		combo = mini(combo + 1, MAX_COMBO)
+		amount *= 1 + combo
+		var label := trick_name if combo == 1 else "%s  Combo x%d!" % [trick_name, combo + 1]
+		FloatingText.spawn(self, at + Vector2(-60, -40), label, Color("9dffb0"))
+		# The chime climbs a step with every link in the chain.
+		Sfx.play(&"trick", 0.0, 0.0, pow(1.06, combo - 1))
+		burst_bubbles(at, 8 + combo * 3)
 	else:
+		if not bubbled and combo > 0:
+			FloatingText.spawn(self, at + Vector2(-40, -40), "Combo lost", Color(1, 1, 1, 0.7), 1.2)
+			combo = 0
 		Sfx.play(&"coin", 0.05)
 	GameState.add_coins(amount, true)
 	GameState.add_growth(value_mult)
