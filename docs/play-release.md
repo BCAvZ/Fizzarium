@@ -18,7 +18,8 @@ with whatever build exists. Testers get every update automatically.
    project files `fizzarium/play-upload-key/`:
    `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`.
    Keep a backup of that folder somewhere private (password manager / USB).
-3. Enable GitHub Pages: Settings > Pages > Deploy from branch `main`, folder `/docs`.
+3. Enable GitHub Pages: Settings > Pages > Source: **GitHub Actions** (the web-build
+   workflow publishes `docs/` there, plus the browser version at `/play/`).
    Privacy policy is then at https://bcavz.github.io/Fizzarium/privacy-policy/
 
 ## First upload (starts the 14-day clock)
