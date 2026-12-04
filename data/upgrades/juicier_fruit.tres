@@ -9,4 +9,4 @@ display_name = "Juicier fruit"
 description = "Each meal pays 25% more coins."
 base_cost = 80
 cost_growth = 1.9
-max_level = 5
+max_level = 10

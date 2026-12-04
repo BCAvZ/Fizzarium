@@ -41,7 +41,7 @@ func _make_row(up: UpgradeData) -> Control:
 		button.text = "Max"
 		button.disabled = true
 	else:
-		var cost := up.cost_at(level)
+		var cost := GameState.upgrade_cost(up)
 		button.text = "%d" % cost
 		button.disabled = GameState.coins < cost
 		button.pressed.connect(func(): GameState.buy_upgrade(up))
