@@ -10,6 +10,7 @@ config/name="Fizzarium"
 config/description="A relaxing incremental aquarium game. Plant, feed, earn, sleep, repeat."
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
+config/icon="res://assets/icon/icon.png"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false
 
