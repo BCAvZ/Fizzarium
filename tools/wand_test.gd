@@ -22,14 +22,15 @@ func _initialize() -> void:
 	await _wait(0.3)
 	var world = main.get_node("World")
 	gs.coins = 1000
-	var shop_rows_before: int = _shop_names(main).size()
+	# The wand sits behind Kick boots and Shell basket in the Tools branch.
+	gs.upgrade_levels["kick_boots"] = 1
+	gs.upgrade_levels["shell_basket"] = 1
 	var wand: UpgradeData = gs.upgrade_list.filter(func(u): return u.id == &"bubble_wand")[0]
 	var speed: UpgradeData = gs.upgrade_list.filter(func(u): return u.id == &"bubble_speed")[0]
 	print("coins: ", gs.coins, " world: ", gs.current_world().display_name, " cost: ", gs.upgrade_cost(wand))
 	print("speed buyable before wand: ", gs.buy_upgrade(speed))
 	print("wand bought: ", gs.buy_upgrade(wand))
 	await _wait(0.1)
-	print("shop rows before/after wand: ", shop_rows_before, "/", _shop_names(main).size())
 	for i in 3:
 		world._try_plant(i)
 		world.plants[i].growth = 1.0
@@ -47,14 +48,6 @@ func _initialize() -> void:
 	_shot("wand_2_eaten")
 	print("coins gained by wand: ", gs.coins - coins_before)
 	quit()
-
-
-func _shop_names(main: Node) -> Array:
-	var names := []
-	for row in main.find_children("*", "HBoxContainer", true, false):
-		if row.get_parent() is VBoxContainer and row.get_parent().get_script() and row.get_parent().get_script().resource_path.ends_with("shop.gd"):
-			names.append(row)
-	return names
 
 
 func _wait(sec: float) -> void:

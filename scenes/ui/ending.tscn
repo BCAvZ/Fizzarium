@@ -27,7 +27,7 @@ offset_top = 115.0
 offset_bottom = 155.0
 theme_override_font_sizes/font_size = 26
 modulate = Color(1, 1, 1, 0.8)
-text = "Fi and Zzz made it all the way from a little aquarium to the ocean."
+text = "Fi and the fish made it all the way from a little aquarium to the ocean."
 horizontal_alignment = 1
 
 [node name="ContinueButton" type="Button" parent="Canvas"]

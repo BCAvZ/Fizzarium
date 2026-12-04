@@ -19,12 +19,16 @@ var seed: SeedData
 ## True from a flick until the fruit slows down. A thrown fruit that hits
 ## the fish is always eaten.
 var thrown := false
-## Set when a thrown fruit does something fancy (bounces off the glass, or
-## flies out of the water and splashes back). Eaten afterwards, it pays the
-## trick-shot bonus and shows this name.
-var trick_name := ""
+## Every different trick this throw has pulled off so far (bank off the
+## glass, splash, shell, ring, starfish). Eaten afterwards, it pays the
+## trick-shot bonus; more different tricks in one throw pay more.
+var tricks: Array[String] = []
+var trick_name: String:
+	get: return _trick_label()
 var trick_shot: bool:
-	get: return trick_name != ""
+	get: return not tricks.is_empty()
+var trick_count: int:
+	get: return tricks.size()
 ## Bubble wand: the fruit rides a bubble straight to Zzz. Counts as thrown
 ## (so it is always eaten on contact) but never as a trick shot.
 var bubbled := false
@@ -49,7 +53,26 @@ func pop_from(start: Vector2) -> void:
 func flick(v: Vector2) -> void:
 	velocity = v
 	thrown = true
-	trick_name = ""
+	clear_tricks()
+
+
+func add_trick(name: String) -> void:
+	if thrown and not tricks.has(name):
+		tricks.append(name)
+		queue_redraw()
+
+
+func clear_tricks() -> void:
+	tricks.clear()
+
+
+func _trick_label() -> String:
+	match tricks.size():
+		0: return ""
+		1: return tricks[0]
+		2: return "Double trick!"
+		3: return "Triple trick!"
+	return "Mega trick!"
 
 
 func is_moving() -> bool:
@@ -82,12 +105,12 @@ func _process(delta: float) -> void:
 			var normal := (clamped - next).normalized()
 			# A normal pointing mostly up means the floor; anything else is glass.
 			if thrown and normal.y > -0.7 and velocity.length() > 150.0:
-				trick_name = "Bank shot!"
+				add_trick("Bank shot!")
 			velocity = velocity.bounce(normal) * 0.6 if normal != Vector2.ZERO else Vector2.ZERO
 			next = clamped
 		if thrown and velocity.length() < 40.0:
 			thrown = false
-			trick_name = ""
+			clear_tricks()
 	else:
 		if world.is_in_water(next):
 			# Splashing back down: water soaks up most of the speed.
@@ -95,26 +118,28 @@ func _process(delta: float) -> void:
 			world.burst_bubbles(next, 5)
 			Sfx.play(&"bubble", 0.15)
 			if thrown:
-				trick_name = "Splash shot!"
+				add_trick("Splash shot!")
 		elif world.crosses_glass(position, next):
 			var normal: Vector2 = world.glass_normal(position)
 			velocity = velocity.bounce(normal) * 0.6
 			next = position
-			if thrown and velocity.length() > 150.0 and trick_name == "":
-				trick_name = "Bank shot!"
+			if thrown and velocity.length() > 150.0:
+				add_trick("Bank shot!")
 		elif not world.is_inside_bowl(next) and next.y >= world.ground_y():
 			# Landed on the beach outside the bowl: it sinks into the sand.
 			_lost = true
 			var tween := create_tween()
 			tween.tween_property(self, "modulate:a", 0.0, 0.8)
 			tween.tween_callback(queue_free)
+	if in_water and world.props:
+		next = world.props.touch(self, next)
 	position = next
 
 
 func bubble() -> void:
 	bubbled = true
 	thrown = true
-	trick_name = ""
+	clear_tricks()
 
 
 ## Drift toward Zzz with a little wobble. At night (Zzz asleep) the bubble

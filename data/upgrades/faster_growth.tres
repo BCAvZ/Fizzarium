@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/resource_wheat.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -10,3 +11,7 @@ description = "Plants and fruit grow 15% faster."
 base_cost = 60
 cost_growth = 1.8
 max_level = 10
+requires = &"longer_days"
+branch = &"sun"
+tier = 1
+icon = ExtResource("2")
