@@ -10,7 +10,9 @@
 - **Three worlds**, each a world change: baby fish in a fishbowl on the beach → fish grows, grabs the avatar and hops into a nearby pond → grows more and reaches the ocean (via rain) as the final stage. After the ocean: a short thank-you with fireworks and a happy fish picture, then endless free play.
 - **Fi** (the player character): a small, cute, gender-neutral two-legged fish creature who walks the floor. Fi is smaller than the pet fish on purpose: the size gap hints that the fish will one day carry Fi out of the bowl. Tap to walk, tap a plant to harvest, drag-and-release a fruit to flick it. No virtual joystick.
 - **The name:** Fi + Zzz (the pet fish, who sleeps at night) + arium. Zzz is much bigger than Fi to sell the sense of scale; 2.5D is an option for later. The zzz joke shows up as z-bubbles from the sleeping fish at night and in the title logo.
-- **Feeding:** a flicked fruit that hits the fish is always eaten. If it bounced off the glass first, it's a **trick shot** worth double coins.
+- **Feeding:** a flicked fruit that hits the fish is always eaten. If it bounced off the glass first (**Bank shot!**) or flew out of the bowl's open top and splashed back in (**Splash shot!**), it pays double. Fruit that lands on the beach outside is lost.
+- **Seeds:** Kelp berry (default), Bubble pod (2x fast, 0.6x value), Golden coral (2x slow, 3x value). **Tools:** Kick boots (tap a fruit = perfect kick to Zzz), Shell basket (harvest all ripe at once). Bubble wand saved for automation.
+- **Sound notes (step 12):** trick shots need a satisfying chime ("bing bong"); slow coral play should feel peaceful.
 - **One coin.** Shop opens only at night. Night = rain and darkness, the fish hides under a background leaf and sleeps. Morning = rain stops, sun out, fish is hungry and looks for food.
 - Godot **4.7.2**, GL Compatibility renderer (runs on the widest range of phones).
 

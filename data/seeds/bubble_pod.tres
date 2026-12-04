@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SeedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/seed_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bubble_pod"
+display_name = "Bubble pod"
+cost = 4
+time_mult = 0.5
+value_mult = 0.6
+fruit_color = Color(0.55, 0.85, 1, 1)
+leaf_color = Color(0.25, 0.65, 0.6, 1)
+fruit_radius = 10.0
+unlocked_by = &"seed_bubble_pod"

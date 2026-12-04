@@ -8,6 +8,7 @@ signal ripened
 const MAX_HEIGHT := 120.0
 
 var spot_index := -1
+var seed: SeedData
 ## 0..1: how grown the plant itself is. Reaches 1 once and stays.
 var growth := 0.0
 ## 0..1: progress of the next fruit. Only advances when fully grown.
@@ -40,9 +41,9 @@ func _process(delta: float) -> void:
 	if not GameState.is_day():
 		return
 	if growth < 1.0:
-		growth = minf(growth + delta / GameState.grow_time(), 1.0)
+		growth = minf(growth + delta / (GameState.grow_time() * seed.time_mult), 1.0)
 	elif fruit_progress < 1.0:
-		fruit_progress = minf(fruit_progress + delta / GameState.fruit_time(), 1.0)
+		fruit_progress = minf(fruit_progress + delta / (GameState.fruit_time() * seed.time_mult), 1.0)
 		if fruit_progress >= 1.0:
 			ripened.emit()
 
@@ -50,7 +51,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var height := lerpf(14.0, MAX_HEIGHT, growth)
 	var sway := sin(_sway_time * 1.6) * 6.0 * growth
-	var green := Color("3fae6a").lerp(Color("2e8b57"), growth)
+	var green := seed.leaf_color.lightened(0.2).lerp(seed.leaf_color, growth)
 	# Two leaf blades drawn as curved polylines.
 	for side in [-1.0, 1.0]:
 		var pts := PackedVector2Array()
@@ -60,9 +61,9 @@ func _draw() -> void:
 		draw_polyline(pts, green, lerpf(4.0, 10.0, growth), true)
 	if growth >= 1.0 and fruit_progress > 0.05:
 		# Fruit swells as it ripens; glows a little when ready.
-		var r := lerpf(3.0, 13.0, fruit_progress)
+		var r := lerpf(3.0, seed.fruit_radius, fruit_progress)
 		var tip := Vector2(sway, -height - 8)
 		if fruit_progress >= 1.0:
 			draw_circle(tip, r + 6 + sin(_sway_time * 4.0) * 2.0, Color(1, 0.9, 0.5, 0.35))
-		draw_circle(tip, r, Color("ff5d73"))
+		draw_circle(tip, r, seed.fruit_color)
 		draw_circle(tip + Vector2(-r * 0.35, -r * 0.35), r * 0.3, Color(1, 1, 1, 0.6))

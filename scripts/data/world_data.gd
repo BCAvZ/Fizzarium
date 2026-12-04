@@ -10,6 +10,8 @@ extends Resource
 @export var bowl_radius: float = 300.0
 ## Water surface height, as a fraction of the bowl from the top (0 = full).
 @export_range(0.0, 0.5) var water_line: float = 0.16
+## Width of the open top of the bowl in pixels.
+@export var opening_width: float = 200.0
 ## Keeps the avatar this far from the glass so it never clips through.
 @export var swim_margin: float = 34.0
 

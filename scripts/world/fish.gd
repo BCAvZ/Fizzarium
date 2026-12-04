@@ -4,7 +4,7 @@ extends Node2D
 ## eats it for coins. Flicked (moving) fruit is noticed from further away,
 ## which is what makes flicking toward the fish worth doing.
 
-signal ate(at: Vector2, trick_shot: bool)
+signal ate(at: Vector2, trick_name: String, value_mult: float)
 
 const NOTICE_RADIUS := 200.0
 const NOTICE_RADIUS_MOVING := 420.0
@@ -115,11 +115,12 @@ func _pick_fruit() -> Fruit:
 
 
 func _eat(fruit: Fruit) -> void:
-	var trick := fruit.trick_shot
+	var trick := fruit.trick_name
+	var value := fruit.seed.value_mult
 	fruit.queue_free()
 	since_meal = 0.0
 	_chasing = null
-	ate.emit(position, trick)
+	ate.emit(position, trick, value)
 	# Chomp: quick squash.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.3, 0.75), 0.07)

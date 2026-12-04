@@ -13,6 +13,7 @@ signal coins_changed(new_total: int)
 ## Emitted when day turns to night (is_day = false) and back.
 signal phase_changed(is_day: bool)
 signal upgrades_changed
+signal seed_selected(seed: SeedData)
 
 enum Phase { DAY, NIGHT }
 
@@ -28,7 +29,18 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/more_spots.tres"),
 	preload("res://data/upgrades/faster_growth.tres"),
 	preload("res://data/upgrades/juicier_fruit.tres"),
+	preload("res://data/upgrades/seed_bubble_pod.tres"),
+	preload("res://data/upgrades/kick_boots.tres"),
+	preload("res://data/upgrades/seed_golden_coral.tres"),
+	preload("res://data/upgrades/shell_basket.tres"),
 ]
+var seed_list: Array[SeedData] = [
+	preload("res://data/seeds/kelp_berry.tres"),
+	preload("res://data/seeds/bubble_pod.tres"),
+	preload("res://data/seeds/golden_coral.tres"),
+]
+## Seed the player plants next.
+var selected_seed: SeedData = seed_list[0]
 ## upgrade id -> level bought
 var upgrade_levels: Dictionary = {}
 var coins: int = 0
@@ -106,6 +118,30 @@ func buy_upgrade(up: UpgradeData) -> bool:
 	return true
 
 
+func has(id: StringName) -> bool:
+	return level_of(id) > 0
+
+
+func unlocked_seeds() -> Array[SeedData]:
+	var out: Array[SeedData] = []
+	for sd in seed_list:
+		if sd.unlocked_by == &"" or has(sd.unlocked_by):
+			out.append(sd)
+	return out
+
+
+func seed_by_id(id: String) -> SeedData:
+	for sd in seed_list:
+		if String(sd.id) == id:
+			return sd
+	return seed_list[0]
+
+
+func select_seed(sd: SeedData) -> void:
+	selected_seed = sd
+	seed_selected.emit(sd)
+
+
 # --- Effective values: balance numbers with upgrades applied. Gameplay
 # --- reads these, never the raw balance, so upgrades apply everywhere.
 
@@ -172,6 +208,7 @@ func reset_game() -> void:
 	earned_today = 0
 	phase = Phase.DAY
 	upgrade_levels = {}
+	selected_seed = seed_list[0]
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
