@@ -8,6 +8,7 @@ day_length_sec = 180.0
 starting_coins = 25
 seed_cost = 5
 coins_per_feed = 12
+trick_shot_multiplier = 2
 plant_grow_time_sec = 25.0
 fruit_regrow_time_sec = 20.0
 starting_plant_slots = 4

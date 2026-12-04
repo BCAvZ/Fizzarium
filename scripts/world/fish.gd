@@ -4,11 +4,13 @@ extends Node2D
 ## eats it for coins. Flicked (moving) fruit is noticed from further away,
 ## which is what makes flicking toward the fish worth doing.
 
-signal ate(at: Vector2)
+signal ate(at: Vector2, trick_shot: bool)
 
 const NOTICE_RADIUS := 200.0
 const NOTICE_RADIUS_MOVING := 420.0
-const EAT_DISTANCE := 26.0
+const EAT_DISTANCE := 40.0
+## Draw scale. The pet fish is clearly bigger than Fi.
+const SIZE := 1.7
 
 @export var wander_speed: float = 70.0
 @export var chase_speed: float = 230.0
@@ -35,6 +37,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	since_meal += delta
+	# A thrown fruit that reaches the fish is eaten, hungry or not.
+	for f in world.fruits_node.get_children():
+		var fruit := f as Fruit
+		if fruit and fruit.thrown and not fruit.is_queued_for_deletion() \
+				and position.distance_to(fruit.position) <= EAT_DISTANCE:
+			_eat(fruit)
 	_chasing = _pick_fruit() if is_hungry() else null
 	var speed := wander_speed
 	if _chasing:
@@ -45,7 +53,7 @@ func _process(delta: float) -> void:
 		if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
 			_wander_timer = randf_range(2.0, 4.0)
 			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius
-			_target = world.clamp_to_water(world.bowl_center + offset, 30.0)
+			_target = world.clamp_to_water(world.bowl_center + offset, 50.0)
 	var to_target := _target - position
 	var step := minf(speed * delta, to_target.length())
 	if to_target.length() > 0.5:
@@ -73,10 +81,11 @@ func _pick_fruit() -> Fruit:
 
 
 func _eat(fruit: Fruit) -> void:
+	var trick := fruit.trick_shot
 	fruit.queue_free()
 	since_meal = 0.0
 	_chasing = null
-	ate.emit(position)
+	ate.emit(position, trick)
 	# Chomp: quick squash.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.3, 0.75), 0.07)
@@ -85,13 +94,14 @@ func _eat(fruit: Fruit) -> void:
 
 func _draw() -> void:
 	var wiggle := sin(_time * (9.0 if _chasing else 3.0)) * 0.25
-	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing, 1))
+	var s := Vector2(_facing * SIZE, SIZE)
+	draw_set_transform(Vector2.ZERO, 0, s)
 	# Tail
 	draw_colored_polygon(PackedVector2Array([Vector2(-16, 0), Vector2(-34, -14 + wiggle * 20), Vector2(-34, 14 + wiggle * 20)]), color.darkened(0.2))
 	# Body: an ellipse via scaled circle
-	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing * 1.25, 0.9))
+	draw_set_transform(Vector2.ZERO, 0, s * Vector2(1.25, 0.9))
 	draw_circle(Vector2.ZERO, 20, color)
-	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing, 1))
+	draw_set_transform(Vector2.ZERO, 0, s)
 	draw_circle(Vector2(12, -4), 6, Color.WHITE)
 	draw_circle(Vector2(13, -4), 3.5, Color("2b2b3a"))
 	if is_hungry():

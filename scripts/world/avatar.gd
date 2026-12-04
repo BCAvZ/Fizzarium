@@ -1,30 +1,31 @@
 class_name Avatar
 extends Node2D
-## The fish kid the player controls. Swims to wherever the player taps.
+## Fi, the player character: a small two-legged fish creature who walks along
+## the bottom of the bowl. Fi is deliberately smaller than the pet fish; the
+## size gap is the early hint that the fish will one day carry Fi out.
 ##
-## Movement eases in and out (smoothstep-like) instead of moving at a constant
-## speed: underwater things should glide, not march.
+## The node's origin is at Fi's feet, so `position` is a point on the floor.
 
 signal arrived
 
-@export var swim_speed: float = 320.0
+@export var walk_speed: float = 220.0
 @export var body_color: Color = Color("ff9f6b")
 
 var _target := Vector2.ZERO
 var _moving := false
 var _facing := 1.0
 var _time := 0.0
+var _hop := 0.0  # current hop height, animated by hop()
 
 
 func _ready() -> void:
 	_target = position
 
 
-func swim_to(target: Vector2) -> void:
+func walk_to(target: Vector2) -> void:
 	_target = target
 	_moving = true
-	if absf(target.x - position.x) > 4.0:
-		_facing = signf(target.x - position.x)
+	face(target.x - position.x)
 
 
 ## Turn left (negative) or right (positive) without moving.
@@ -33,34 +34,45 @@ func face(direction_x: float) -> void:
 		_facing = signf(direction_x)
 
 
+## A little jump, used when Fi harvests or plants.
+func hop() -> void:
+	var tween := create_tween()
+	tween.tween_property(self, "_hop", 28.0, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(self, "_hop", 0.0, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _moving:
 		var to_target := _target - position
 		var dist := to_target.length()
-		# Slow down over the last 80 px so it settles instead of stopping dead.
-		var speed := swim_speed * clampf(dist / 80.0, 0.25, 1.0)
-		if dist <= speed * delta:
+		if dist <= walk_speed * delta:
 			position = _target
 			_moving = false
 			arrived.emit()
 		else:
-			position += to_target / dist * speed * delta
+			position += to_target / dist * walk_speed * delta
 	queue_redraw()
 
 
 func _draw() -> void:
-	# Idle bob, faster wiggle while swimming.
-	var bob := sin(_time * (8.0 if _moving else 2.5)) * (3.0 if _moving else 4.0)
-	draw_set_transform(Vector2(0, bob), 0, Vector2(_facing, 1))
-	# Tail fin
-	draw_colored_polygon(PackedVector2Array([Vector2(-22, 0), Vector2(-44, -16), Vector2(-44, 16)]), body_color.darkened(0.15))
-	# Body
-	draw_circle(Vector2.ZERO, 26, body_color)
-	# Little head fin, like a tuft of hair
-	draw_colored_polygon(PackedVector2Array([Vector2(-6, -24), Vector2(8, -38), Vector2(12, -22)]), body_color.darkened(0.15))
-	# Cheek, eye and smile
-	draw_circle(Vector2(14, 8), 6, Color(1, 0.6, 0.6, 0.6))
-	draw_circle(Vector2(10, -6), 7, Color.WHITE)
-	draw_circle(Vector2(12, -6), 4, Color("2b2b3a"))
-	draw_arc(Vector2(14, 4), 6, deg_to_rad(20), deg_to_rad(120), 8, Color("2b2b3a"), 2, true)
+	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing, 1))
+	var ink := Color("2b2b3a")
+	# Legs: swing back and forth while walking, stand still otherwise.
+	var swing := sin(_time * 14.0) * 7.0 if _moving else 0.0
+	var hip := Vector2(0, -16)
+	for side in [-1.0, 1.0]:
+		var foot := Vector2(side * 4.0 + swing * side, 0)
+		draw_line(hip + Vector2(side * 4.0, 0), foot, ink, 3.0, true)
+		draw_line(foot, foot + Vector2(6, 0), ink, 3.0, true)
+	var bob := sin(_time * (14.0 if _moving else 2.5)) * (1.5 if _moving else 1.0)
+	var c := Vector2(0, -30 + bob)
+	# Tail fin, body, head fin
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-12, 0), c + Vector2(-24, -9), c + Vector2(-24, 9)]), body_color.darkened(0.15))
+	draw_circle(c, 15, body_color)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -14), c + Vector2(4, -23), c + Vector2(7, -13)]), body_color.darkened(0.15))
+	# Eye, cheek, smile
+	draw_circle(c + Vector2(6, -4), 4.5, Color.WHITE)
+	draw_circle(c + Vector2(7, -4), 2.5, ink)
+	draw_circle(c + Vector2(9, 5), 3.5, Color(1, 0.6, 0.6, 0.6))
+	draw_arc(c + Vector2(8, 2), 3.5, deg_to_rad(20), deg_to_rad(120), 6, ink, 1.5, true)

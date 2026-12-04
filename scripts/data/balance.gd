@@ -12,6 +12,9 @@ extends Resource
 @export var starting_coins: int = 25
 @export var seed_cost: int = 5
 @export var coins_per_feed: int = 12
+## Feed coins are multiplied by this when a flicked fruit bounced off the
+## glass before the fish ate it.
+@export var trick_shot_multiplier: int = 2
 
 @export_group("Plants")
 @export var plant_grow_time_sec: float = 25.0
