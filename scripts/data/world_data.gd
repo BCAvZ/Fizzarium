@@ -21,5 +21,9 @@ extends Resource
 @export var glass_color: Color = Color(1, 1, 1, 0.55)
 
 @export_group("Plants")
-## Plant spots along the bowl floor, as fractions of the floor width (0..1).
-@export var plant_spots: PackedFloat32Array = PackedFloat32Array([0.2, 0.4, 0.6, 0.8])
+## All possible plant spots along the bowl floor, as fractions of the floor
+## width (0..1), left to right.
+@export var plant_spots: PackedFloat32Array = PackedFloat32Array([0.1, 0.24, 0.37, 0.5, 0.63, 0.76, 0.9])
+## Which spot (index into plant_spots) unlocks 1st, 2nd, ... The starting
+## spots come first; "More plant spots" unlocks the rest in this order.
+@export var spot_unlock_order: PackedInt32Array = PackedInt32Array([2, 4, 1, 5, 3, 0, 6])

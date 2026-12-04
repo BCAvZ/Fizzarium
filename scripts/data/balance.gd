@@ -20,7 +20,7 @@ extends Resource
 @export var plant_grow_time_sec: float = 25.0
 ## After the first fruit, how long until the plant grows the next one.
 @export var fruit_regrow_time_sec: float = 20.0
-@export var starting_plant_slots: int = 4
+@export var starting_plant_slots: int = 2
 
 @export_group("Fish")
 ## Seconds a fish needs between meals before it gets hungry again.

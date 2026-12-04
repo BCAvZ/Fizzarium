@@ -34,16 +34,15 @@ func harvest() -> void:
 
 
 func _process(delta: float) -> void:
-	var b := GameState.balance
 	_sway_time += delta
 	queue_redraw()
 	# Plants grow from sunlight, so nothing grows at night.
 	if not GameState.is_day():
 		return
 	if growth < 1.0:
-		growth = minf(growth + delta / b.plant_grow_time_sec, 1.0)
+		growth = minf(growth + delta / GameState.grow_time(), 1.0)
 	elif fruit_progress < 1.0:
-		fruit_progress = minf(fruit_progress + delta / b.fruit_regrow_time_sec, 1.0)
+		fruit_progress = minf(fruit_progress + delta / GameState.fruit_time(), 1.0)
 		if fruit_progress >= 1.0:
 			ripened.emit()
 

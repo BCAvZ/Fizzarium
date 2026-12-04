@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"more_spots"
+display_name = "More plant spots"
+description = "Room for one more plant."
+base_cost = 30
+cost_growth = 1.6
+max_level = 5

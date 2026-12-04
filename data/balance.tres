@@ -11,5 +11,5 @@ coins_per_feed = 12
 trick_shot_multiplier = 2
 plant_grow_time_sec = 25.0
 fruit_regrow_time_sec = 20.0
-starting_plant_slots = 4
+starting_plant_slots = 2
 feed_cooldown_sec = 6.0
