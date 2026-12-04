@@ -32,6 +32,8 @@ var trick_count: int:
 ## Bubble wand: the fruit rides a bubble straight to Zzz. Counts as thrown
 ## (so it is always eaten on contact) but never as a trick shot.
 var bubbled := false
+## Grown golden: pays 4x when eaten as a trick shot, normal otherwise.
+var golden := false
 const BUBBLE_SPEED := 150.0
 const BUBBLE_RING := preload("res://assets/sprites/bubble_ring.png")
 ## True once it has fallen outside the bowl and is fading away.
@@ -161,9 +163,14 @@ func _draw() -> void:
 	var r := seed.fruit_radius
 	if trick_shot:
 		draw_circle(Vector2(wobble, 0), r + 7, Color(0.6, 1, 0.7, 0.45))
-	draw_circle(Vector2(wobble, 0), r, seed.fruit_color)
+	draw_circle(Vector2(wobble, 0), r, Plant.GOLD if golden else seed.fruit_color)
 	draw_circle(Vector2(wobble - r * 0.3, -r * 0.3), r * 0.3, Color(1, 1, 1, 0.6))
 	draw_line(Vector2(wobble, -r + 1), Vector2(wobble + 3, -r - 5), seed.leaf_color, 3)
+	if golden:
+		var tw := 4.0 + sin(_time * 6.0) * 2.0
+		var sp := Vector2(wobble + r * 0.6, -r * 0.6)
+		draw_line(sp - Vector2(tw, 0), sp + Vector2(tw, 0), Color(1, 1, 0.85), 2.0, true)
+		draw_line(sp - Vector2(0, tw), sp + Vector2(0, tw), Color(1, 1, 0.85), 2.0, true)
 	if bubbled:
 		draw_circle(Vector2.ZERO, r + 10, Color(0.8, 0.95, 1.0, 0.15))
 		var ring := (r + 12) * 2.0

@@ -4,6 +4,7 @@ extends Node2D
 @onready var coin_label: Label = %CoinLabel
 @onready var day_label: Label = %DayLabel
 @onready var growth_bar: ProgressBar = %GrowthBar
+var goal_label: Label
 
 
 func _ready() -> void:
@@ -21,6 +22,38 @@ func _ready() -> void:
 	bg.set_corner_radius_all(6)
 	growth_bar.add_theme_stylebox_override("fill", fill)
 	growth_bar.add_theme_stylebox_override("background", bg)
+	# A soft outline keeps HUD text readable over clouds and the sun.
+	for l in [coin_label, day_label, $HUD/GrowthLabel]:
+		l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.2, 0.55))
+		l.add_theme_constant_override("outline_size", 6)
+	goal_label = Label.new()
+	goal_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	goal_label.offset_top = 22.0
+	goal_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal_label.add_theme_font_size_override("font_size", 24)
+	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.2, 0.6))
+	goal_label.add_theme_constant_override("outline_size", 7)
+	$HUD.add_child(goal_label)
+	GameState.goal_changed.connect(_update_goal)
+	GameState.goal_completed.connect(_on_goal_completed)
+	GameState.phase_changed.connect(func(_d): _update_goal())
+	_update_goal()
+
+
+func _update_goal() -> void:
+	goal_label.text = GameState.goal_text()
+	goal_label.visible = GameState.is_day()
+	goal_label.add_theme_color_override("font_color", Color("9dffb0") if GameState.goal.get("done", false) else Color.WHITE)
+
+
+func _on_goal_completed(reward: int) -> void:
+	Sfx.play(&"trick", 0.0, 0.0, 1.25)
+	var at := get_viewport_rect().size * Vector2(0.5, 0.3) - Vector2(140, 0)
+	FloatingText.spawn($World, at, "Goal done!  +%d" % reward, Color("9dffb0"), 1.6, 60.0, 44)
+	var tween := create_tween()
+	tween.tween_property(goal_label, "scale", Vector2(1.15, 1.15), 0.12)
+	tween.tween_property(goal_label, "scale", Vector2.ONE, 0.3)
 
 
 func _update_day_label() -> void:

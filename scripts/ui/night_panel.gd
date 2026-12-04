@@ -45,6 +45,8 @@ func _on_phase_changed(is_day: bool) -> void:
 func _show(delay: float) -> void:
 	title.text = "Night %d" % GameState.day_number
 	summary.text = "The fish is fast asleep.\nToday you earned %d coins." % GameState.earned_today
+	if GameState.goal.get("done", false):
+		summary.text += "\nGoal done: %s" % GameState.goal.text
 	leap_button.visible = GameState.can_leap() or GameState.can_finish()
 	if GameState.can_finish():
 		summary.text = "Your fish is the biggest in the ocean!\nToday you earned %d coins." % GameState.earned_today

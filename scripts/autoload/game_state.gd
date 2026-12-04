@@ -18,6 +18,10 @@ signal growth_changed(fraction: float)
 ## The night panel asks the world to play the leap to the next world.
 signal leap_requested
 signal ending_requested
+## Today's goal moved forward (or a new one was picked).
+signal goal_changed
+## Today's goal was reached; the reward is already added.
+signal goal_completed(reward: int)
 
 enum Phase { DAY, NIGHT }
 
@@ -78,10 +82,23 @@ var earned_today := 0
 ## their section from here in their own _ready().
 var loaded_sections: Dictionary = {}
 
+## One small goal per day, for something to aim at besides "feed the fish".
+## kind: what counts, target: how many, progress, done.
+var goal: Dictionary = {}
+const GOALS := [
+	{"kind": "tricks", "text": "Land %d trick shots", "targets": [2, 3, 5]},
+	{"kind": "meals", "text": "Feed the fish %d times", "targets": [6, 10, 14]},
+	{"kind": "combo", "text": "Reach a x%d combo", "targets": [3, 4, 5]},
+	{"kind": "chain", "text": "Pull off a Double trick", "targets": [1, 1, 1]},
+	{"kind": "golden", "text": "Trick-shot a golden fruit", "targets": [1, 1, 1]},
+]
+
 
 func _ready() -> void:
 	coins = balance.starting_coins
 	_load_game()
+	if goal.is_empty():
+		new_goal()
 	var timer := Timer.new()
 	timer.wait_time = AUTOSAVE_SEC
 	timer.autostart = true
@@ -122,9 +139,52 @@ func start_next_day() -> void:
 	day_number += 1
 	day_time = 0.0
 	earned_today = 0
+	new_goal()
 	phase = Phase.DAY
 	phase_changed.emit(true)
 	save_game()
+
+
+## Picks today's goal. Day 1 is always the gentle "feed" goal; later days
+## rotate, and the targets step up with each world.
+func new_goal() -> void:
+	var options := GOALS.duplicate()
+	if day_number <= 1:
+		options = [GOALS[1]]
+	elif day_number < 4:
+		options = options.filter(func(g): return g.kind != "golden" and g.kind != "chain")
+	var g: Dictionary = options[(day_number * 7 + world_index * 3) % options.size()]
+	var target: int = g.targets[mini(world_index, 2)]
+	goal = {"kind": g.kind, "target": target, "progress": 0, "done": false,
+			"text": g.text % target if "%d" in g.text else g.text}
+	goal_changed.emit()
+
+
+## Gameplay reports what happened; counts and "best so far" kinds differ.
+func goal_event(kind: String, value := 1) -> void:
+	if goal.is_empty() or goal.done or goal.kind != kind:
+		return
+	if kind == "combo":
+		goal.progress = maxi(goal.progress, value)
+	else:
+		goal.progress += value
+	if goal.progress >= goal.target:
+		goal.progress = goal.target
+		goal.done = true
+		var reward := feed_coins() * 10
+		add_coins(reward, true)
+		goal_completed.emit(reward)
+	goal_changed.emit()
+
+
+func goal_text() -> String:
+	if goal.is_empty():
+		return ""
+	if goal.done:
+		return "Goal done: %s" % goal.text
+	if goal.target > 1:
+		return "Goal: %s  (%d/%d)" % [goal.text, goal.progress, goal.target]
+	return "Goal: %s" % goal.text
 
 
 func level_of(id: StringName) -> int:
@@ -277,6 +337,7 @@ func save_game() -> void:
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
 		"earned_today": earned_today, "upgrades": upgrade_levels,
 		"world": world_index, "zzz_growth": zzz_growth, "finished": finished,
+		"goal": goal,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -304,6 +365,7 @@ func reset_game() -> void:
 	world_index = 0
 	zzz_growth = 0.0
 	finished = false
+	new_goal()
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -328,4 +390,8 @@ func _load_game() -> void:
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
 	earned_today = int(parsed.get("earned_today", 0))
+	goal = parsed.get("goal", {})
+	if not goal.is_empty():
+		goal.target = int(goal.target)  # JSON numbers load as floats
+		goal.progress = int(goal.progress)
 	loaded_sections = parsed.get("sections", {})
