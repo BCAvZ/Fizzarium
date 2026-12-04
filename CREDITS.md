@@ -12,7 +12,8 @@ Add the row in the same commit as the asset.
 
 | Asset / pack | Author | Source | Licence | Attribution required |
 |---|---|---|---|---|
-| Fish Pack: `assets/sprites/*.png` (fish, seaweed, rocks, bubbles; cropped to content) | Kenney | https://kenney.nl/assets/fish-pack (fetched via the CC0 mirror github.com/shorepine/kenney) | CC0 1.0 | No |
+| Fish Pack: `assets/sprites/*.png` except `bg_*` named below (fish, seaweed, rocks, bubbles; cropped to content) | Kenney | https://kenney.nl/assets/fish-pack (fetched via the CC0 mirror github.com/shorepine/kenney) | CC0 1.0 | No |
+| Background Elements Remastered: `assets/sprites/bg_cloud*`, `bg_sun`, `bg_moon`, `bg_palm`, `bg_bush*`, `bg_hills` (cropped/scaled) | Kenney | https://kenney.nl/assets/background-elements-remastered (via github.com/shorepine/kenney) | CC0 1.0 | No |
 
 ## Audio
 

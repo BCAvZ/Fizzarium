@@ -52,6 +52,16 @@ var _bubble_timer := 0.0
 var _bubbles: Array[Vector4] = []
 var _ambient_bubble_timer := 0.0
 const BUBBLE_TEX := preload("res://assets/sprites/bubble_small.png")
+const SKY := {
+	"clouds": [preload("res://assets/sprites/bg_cloud1.png"), preload("res://assets/sprites/bg_cloud2.png"),
+			preload("res://assets/sprites/bg_cloud3.png"), preload("res://assets/sprites/bg_cloud4.png")],
+	"sun": preload("res://assets/sprites/bg_sun.png"),
+	"moon": preload("res://assets/sprites/bg_moon.png"),
+	"palm": preload("res://assets/sprites/bg_palm.png"),
+	"bush": preload("res://assets/sprites/bg_bush.png"),
+	"bush_alt": preload("res://assets/sprites/bg_bush_alt.png"),
+	"hills": preload("res://assets/sprites/bg_hills.png"),
+}
 const DECOR := {
 	"rock_a": preload("res://assets/sprites/rock_a.png"),
 	"rock_b": preload("res://assets/sprites/rock_b.png"),
@@ -675,10 +685,13 @@ func _draw() -> void:
 		# With a high horizon, start further right so the sun clears the HUD.
 		var x0 := 0.06 if low > 200.0 and not data.is_tank else 0.3
 		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * maxf(low - 70.0, 30.0))
-		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
-		draw_circle(sun, 44, Color("ffe27a"))
+		draw_circle(sun, 62, Color(1, 0.9, 0.5, 0.25))
+		var sun_tex: Texture2D = SKY["sun"]
+		draw_texture(sun_tex, sun - sun_tex.get_size() / 2.0, Color(1, 0.93, 0.55))
 	else:
-		draw_circle(Vector2(size.x * 0.85, 90), 34, Color("f4f1d0"))
+		var moon_tex: Texture2D = SKY["moon"]
+		draw_texture(moon_tex, Vector2(size.x * 0.85, 90) - moon_tex.get_size() / 2.0)
+	_draw_scenery(size, horizon)
 
 	var r := data.bowl_radius
 	if data.is_tank:
@@ -826,6 +839,44 @@ func _floor_polygon() -> PackedVector2Array:
 		return PackedVector2Array([Vector2(bowl_center.x - hw, _floor_y()), Vector2(bowl_center.x + hw, _floor_y()),
 				Vector2(bowl_center.x + hw, _tank_bottom()), Vector2(bowl_center.x - hw, _tank_bottom())])
 	return _circle_below(_floor_y())
+
+
+# --- Scenery ------------------------------------------------------------------
+
+## Drifting clouds for every world, plus palms and bushes on the beach and
+## rolling hills behind the pond. Kenney Background Elements (CC0).
+func _draw_scenery(size: Vector2, horizon: float) -> void:
+	var clouds: Array = SKY["clouds"]
+	for i in 5:
+		var tex: Texture2D = clouds[i % clouds.size()]
+		var speed := 6.0 + i * 3.0  # nearer clouds drift faster: parallax
+		var span := size.x + tex.get_width() * 2.0
+		var x := fposmod(i * 340.0 + _time * speed, span) - tex.get_width()
+		var y := 18.0 + (i * 53) % 90
+		var k := 0.55 + (i % 3) * 0.2
+		draw_texture_rect(tex, Rect2(x, y, tex.get_width() * k, tex.get_height() * k), false, Color(1, 1, 1, 0.85))
+	if not data.has_glass and not data.back_waves:
+		# Pond: soft hills along the horizon, behind everything else.
+		var hills: Texture2D = SKY["hills"]
+		var h := hills.get_height() * 0.45
+		var x0 := 0.0
+		while x0 < size.x:
+			draw_texture_rect(hills, Rect2(x0, horizon - h + 6.0, hills.get_width() * 0.45, h), false, Color(0.85, 1.0, 0.85, 0.9))
+			x0 += hills.get_width() * 0.45
+	if data.is_tank:
+		# Beach: a palm on each side of the tank, bushes in the sand.
+		var palm: Texture2D = SKY["palm"]
+		var sway := sin(_time * 0.8) * 0.02
+		for side in [-1.0, 1.0]:
+			var px: float = size.x * 0.5 + side * (data.bowl_radius + 70.0)
+			var base := Vector2(px, horizon + 40.0)
+			draw_set_transform_matrix(Transform2D(Vector2(side * -1.0 * 0.8, 0), Vector2(sway * 0.8, 0.8), base))
+			draw_texture(palm, Vector2(-palm.get_width() / 2.0, -palm.get_height()))
+			draw_set_transform(Vector2.ZERO)
+		var bush: Texture2D = SKY["bush"]
+		draw_texture(bush, Vector2(size.x * 0.5 - data.bowl_radius - 150.0, horizon + 20.0))
+		var bush2: Texture2D = SKY["bush_alt"]
+		draw_texture(bush2, Vector2(size.x * 0.5 + data.bowl_radius + 20.0, horizon + 110.0))
 
 
 # --- Tank and ocean drawing -----------------------------------------------------
