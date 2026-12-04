@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6btjoobjxrn8"
-path="res://.godot/imported/fi_body.png-a65134da3e74f5f723744ee2a6a209e4.ctex"
+uid="uid://b7v1fdnyleuri"
+path="res://.godot/imported/fi_idle.png-2e9b2a9f8fe030bd7f08d1d2814dc18a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fi_body.png"
-dest_files=["res://.godot/imported/fi_body.png-a65134da3e74f5f723744ee2a6a209e4.ctex"]
+source_file="res://assets/sprites/fi_idle.png"
+dest_files=["res://.godot/imported/fi_idle.png-2e9b2a9f8fe030bd7f08d1d2814dc18a.ctex"]
 
 [params]
 

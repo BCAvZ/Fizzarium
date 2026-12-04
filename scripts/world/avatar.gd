@@ -8,9 +8,14 @@ extends Node2D
 
 signal arrived
 
-## Kenney Fish Pack orange fish (CC0) as Fi's body.
-const BODY := preload("res://assets/sprites/fi_body.png")
-const BODY_SCALE := 0.45
+## Fi is Kenney's yellow helmet buddy (New Platformer Pack, CC0).
+const FRAMES := {
+	"idle": preload("res://assets/sprites/fi_idle.png"),
+	"walk_a": preload("res://assets/sprites/fi_walk_a.png"),
+	"walk_b": preload("res://assets/sprites/fi_walk_b.png"),
+	"jump": preload("res://assets/sprites/fi_jump.png"),
+}
+const FRAME_SCALE := 0.5
 
 ## Seconds of no player input before Fi starts pottering around on their own.
 const IDLE_WANDER_MIN := 3.0
@@ -21,7 +26,6 @@ const IDLE_WANDER_MAX := 6.0
 @export var size: float = 0.7
 ## Set by World; Fi uses it to pick spots to wander to between the plants.
 var world: Node2D
-@export var body_color: Color = Color("ff9f6b")
 
 var _target := Vector2.ZERO
 var _moving := false
@@ -99,22 +103,19 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing * size, size))
-	var ink := Color("2b2b3a")
-	# Legs: swing back and forth while walking, stand still otherwise.
-	var swing := sin(_time * 14.0) * 7.0 if _moving else 0.0
-	if _kicking:
-		swing = 10.0  # one leg out front: the kick
-	var hip := Vector2(0, -16)
-	for side in [-1.0, 1.0]:
-		var foot := Vector2(side * 4.0 + swing * side, 0)
-		draw_line(hip + Vector2(side * 4.0, 0), foot, ink, 3.0, true)
-		draw_line(foot, foot + Vector2(6, 0), ink, 3.0, true)
-	var bob := sin(_time * (14.0 if _moving else 2.5)) * (1.5 if _moving else 1.0)
-	var c := Vector2(0, -30 + bob)
-	# Body: Kenney's orange fish (CC0), small, on code-drawn legs.
-	draw_set_transform(Vector2(0, -_hop) + c * Vector2(_facing * size, size), 0, Vector2(_facing * size, size) * BODY_SCALE)
-	draw_texture(BODY, -BODY.get_size() / 2.0)
-	# Rosy cheek and a smile so Fi reads as a kid, not a snack.
-	draw_circle(Vector2(30, 14), 8, Color(1, 0.55, 0.55, 0.55))
-	draw_arc(Vector2(36, 8), 8, deg_to_rad(30), deg_to_rad(120), 6, ink, 3.0, true)
+	# Pick the frame: in the air -> jump, walking -> alternate two steps
+	# (8 steps a second), otherwise idle with a slow breathing bob.
+	var frame: Texture2D = FRAMES["idle"]
+	var squash := Vector2.ONE
+	if _hop > 4.0 or _kicking:
+		frame = FRAMES["jump"]
+	elif _moving:
+		frame = FRAMES["walk_a"] if int(_time * 8.0) % 2 == 0 else FRAMES["walk_b"]
+	else:
+		var breath := sin(_time * 2.5) * 0.02
+		squash = Vector2(1.0 - breath, 1.0 + breath)
+	var k := size * FRAME_SCALE
+	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing * k, k) * squash)
+	# Frames are 256 px with the feet on the bottom edge, so (−128, −256)
+	# puts Fi's feet on the node's origin, which sits on the floor.
+	draw_texture(frame, Vector2(-frame.get_width() / 2.0, -frame.get_height()))
