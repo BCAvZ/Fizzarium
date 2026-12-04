@@ -64,6 +64,18 @@ const SKY := {
 	"bush_alt": preload("res://assets/sprites/bg_bush_alt.png"),
 	"hills": preload("res://assets/sprites/bg_hills.png"),
 }
+const WATER_FX := preload("res://shaders/water_fx.gdshader")
+const GRADE := preload("res://shaders/grade.gdshader")
+## Light in the water (shafts, caustics, depth) and a full-screen finish
+## (vignette, dusk warmth). Built in code so the scene file stays simple.
+var _fx: Polygon2D
+var _grade: ColorRect
+var _glow: GradientTexture2D
+## Night plankton: x, y, phase. Soft glowing dots that drift in the dark.
+var _plankton: Array[Vector3] = []
+## Stars and plankton draw here: unshaded + additive, so the night
+## darkening doesn't dim them and they read as real glow.
+var _glow_layer: Node2D
 const DECOR := {
 	"rock_a": preload("res://assets/sprites/rock_a.png"),
 	"rock_b": preload("res://assets/sprites/rock_b.png"),
@@ -78,6 +90,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
+	_setup_fx()
 	avatar.world = self
 	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
@@ -110,7 +123,61 @@ func _process(delta: float) -> void:
 	if _kick_plant:
 		_update_kick_aim()  # the line grows as the charge builds
 	Sfx.set_rain(_rain)
+	_update_fx()
+	_glow_layer.queue_redraw()
 	queue_redraw()
+
+
+func _setup_fx() -> void:
+	_fx = Polygon2D.new()
+	var m := ShaderMaterial.new()
+	m.shader = WATER_FX
+	_fx.material = m
+	add_child(_fx)
+	move_child(_fx, 0)  # above the water drawing, below plants, fish and Fi
+	_glow_layer = Node2D.new()
+	var lm := CanvasItemMaterial.new()
+	lm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	lm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow_layer.material = lm
+	_glow_layer.draw.connect(_draw_glow)
+	add_child(_glow_layer)
+	move_child(_glow_layer, 1)
+	_grade = ColorRect.new()
+	var gm := ShaderMaterial.new()
+	gm.shader = GRADE
+	_grade.material = gm
+	_grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grade.z_index = 50
+	add_child(_grade)
+	# A soft round glow, reused for the sun and the plankton.
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	_glow = GradientTexture2D.new()
+	_glow.gradient = g
+	_glow.fill = GradientTexture2D.FILL_RADIAL
+	_glow.fill_from = Vector2(0.5, 0.5)
+	_glow.fill_to = Vector2(1.0, 0.5)
+	_glow.width = 64
+	_glow.height = 64
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 26:
+		_plankton.append(Vector3(rng.randf(), rng.randf(), rng.randf() * TAU))
+
+
+func _update_fx() -> void:
+	_fx.polygon = _water_polygon()
+	var m := _fx.material as ShaderMaterial
+	m.set_shader_parameter("surface_y", _water_surface_y())
+	m.set_shader_parameter("floor_y", _floor_y())
+	m.set_shader_parameter("daylight", 1.0 - _dark)
+	m.set_shader_parameter("deep_color", data.water_color.darkened(0.7))
+	_grade.size = get_viewport_rect().size
+	var p := GameState.day_progress()
+	var warm := clampf((p - 0.72) / 0.12, 0.0, 1.0) * (1.0 - _dark) if GameState.is_day() else 0.0
+	(_grade.material as ShaderMaterial).set_shader_parameter("warmth", warm)
 
 
 func _update_rain(delta: float) -> void:
@@ -703,10 +770,13 @@ func _water_surface_y() -> float:
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	var horizon := ground_y()
-	draw_rect(Rect2(0, 0, size.x, horizon), data.sky_color)
-	draw_rect(Rect2(0, horizon, size.x, size.y - horizon), data.ground_color)
-	# Sky darkens toward night; the sun arcs from left to right over the day.
 	var p := GameState.day_progress()
+	_draw_sky(size, horizon, p)
+	# Ground: a little lighter at the far edge, deeper toward the viewer.
+	var gc := data.ground_color
+	draw_polygon(PackedVector2Array([Vector2(0, horizon), Vector2(size.x, horizon), Vector2(size.x, size.y), Vector2(0, size.y)]),
+			PackedColorArray([gc.lightened(0.12), gc.lightened(0.12), gc.darkened(0.12), gc.darkened(0.12)]))
+	# The sun arcs from left to right over the day.
 	if GameState.is_day():
 		# Rises from just above the horizon, peaks near the top of the screen.
 		var low := minf(horizon - 50.0, 230.0)
@@ -715,12 +785,14 @@ func _draw() -> void:
 		# With a high horizon, start further right so the sun clears the HUD.
 		var x0 := 0.06 if low > 200.0 and not data.is_tank else 0.3
 		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * maxf(low - 70.0, 30.0))
-		draw_circle(sun, 62, Color(1, 0.9, 0.5, 0.25))
+		draw_texture_rect(_glow, Rect2(sun - Vector2(110, 110), Vector2(220, 220)), false, Color(1, 0.92, 0.6, 0.55))
 		var sun_tex: Texture2D = SKY["sun"]
 		draw_texture(sun_tex, sun - sun_tex.get_size() / 2.0, Color(1, 0.93, 0.55))
 	else:
 		var moon_tex: Texture2D = SKY["moon"]
-		draw_texture(moon_tex, Vector2(size.x * 0.85, 90) - moon_tex.get_size() / 2.0)
+		var moon := Vector2(size.x * 0.85, 90)
+		draw_texture_rect(_glow, Rect2(moon - Vector2(90, 90), Vector2(180, 180)), false, Color(0.8, 0.9, 1.0, 0.35))
+		draw_texture(moon_tex, moon - moon_tex.get_size() / 2.0)
 	_draw_scenery(size, horizon)
 
 	var r := data.bowl_radius
@@ -741,6 +813,18 @@ func _draw() -> void:
 	_draw_bed_leaf()
 	_draw_decor()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
+	_draw_shadows()
+	# A bright line where water meets air: the meniscus.
+	var line := PackedVector2Array()
+	var surf := _water_surface_y()
+	var edge := _circle_below(surf)
+	var wl := bowl_center.x - data.bowl_radius if data.is_tank else edge[edge.size() - 1].x
+	var wr := bowl_center.x + data.bowl_radius if data.is_tank else edge[0].x
+	var n := int((wr - wl) / 16.0)
+	for i in n + 1:
+		var x := lerpf(wl, wr, float(i) / n)
+		line.append(Vector2(x, surf + _wave(x)))
+	draw_polyline(line, Color(1, 1, 1, 0.55), 3.0, true)
 	if data.is_tank:
 		_draw_tank_glass()
 	elif data.has_glass:
@@ -919,6 +1003,82 @@ func _draw_scenery(size: Vector2, horizon: float) -> void:
 		draw_texture(bush2, Vector2(size.x * 0.5 + data.bowl_radius + 20.0, horizon + 110.0))
 
 
+## Sky: deeper blue overhead fading to a pale horizon, warming to peach at
+## dusk. Stars fade in at night.
+func _draw_sky(size: Vector2, horizon: float, p: float) -> void:
+	var top := data.sky_color.darkened(0.12)
+	top.b = minf(top.b + 0.08, 1.0)
+	var low := data.sky_color.lightened(0.35)
+	if GameState.is_day():
+		var dusk := clampf((p - 0.75) / 0.2, 0.0, 1.0)
+		low = low.lerp(Color(1.0, 0.72, 0.52), dusk * 0.8)
+		top = top.lerp(Color(0.45, 0.45, 0.75), dusk * 0.5)
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, horizon), Vector2(0, horizon)]),
+			PackedColorArray([top, top, low, low]))
+
+
+## Soft shadows on the floor under Zzz and Fi: the simplest depth cue.
+## Zzz's shadow grows fainter the higher it swims.
+func _draw_shadows() -> void:
+	var fy := _floor_y() + 4.0
+	var fw: float = Fish.TEXTURE.get_width() * Fish.SPRITE_SCALE * fish.size()
+	var height := clampf((fy - fish.position.y) / 400.0, 0.0, 1.0)
+	draw_set_transform(Vector2(fish.position.x, fy), 0, Vector2(1, 0.14))
+	draw_texture_rect(_glow, Rect2(-fw * 0.5, -fw * 0.5, fw, fw), false, Color(0, 0.05, 0.1, 0.35 * (1.0 - height * 0.7)))
+	draw_set_transform(Vector2(avatar.position.x, avatar.position.y + 2.0), 0, Vector2(1, 0.25))
+	draw_texture_rect(_glow, Rect2(-34, -34, 68, 68), false, Color(0, 0.05, 0.1, 0.35))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Glowing plankton that drifts in the water at night: something calm to
+## look at while the shop is open.
+func _draw_glow() -> void:
+	_draw_motes()
+	if _dark < 0.05:
+		return
+	var size := get_viewport_rect().size
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var sky_bottom := _tank_top() - 10.0 if data.is_tank else ground_y()
+	for i in 70:
+		var at := Vector2(rng.randf() * size.x, rng.randf() * sky_bottom * 0.9)
+		var tw := 0.5 + 0.5 * sin(_time * rng.randf_range(0.6, 1.8) + i)
+		_glow_layer.draw_circle(at, rng.randf_range(0.8, 1.8), Color(0.8, 0.85, 1.0, 0.55 * _dark * tw))
+	_draw_plankton()
+
+
+## By day, tiny specks drift in the light shafts, like dust in a sunbeam.
+func _draw_motes() -> void:
+	var day := 1.0 - _dark
+	if day < 0.05:
+		return
+	var top := _water_surface_y() + 20.0
+	var bottom := _floor_y() - 30.0
+	var hw := data.bowl_radius * (0.95 if data.is_tank else 0.8)
+	for pk in _plankton:
+		var x := bowl_center.x + (fposmod(pk.x + _time * 0.004 * (1.0 + pk.z * 0.1), 1.0) * 2.0 - 1.0) * hw
+		var y := lerpf(top, bottom, pk.y) + sin(_time * 0.4 + pk.z * 2.0) * 25.0
+		if not is_in_water(Vector2(x, y)):
+			continue
+		var tw := 0.5 + 0.5 * sin(_time * 0.9 + pk.z * 5.0)
+		_glow_layer.draw_circle(Vector2(x, y), 1.6, Color(1.0, 0.95, 0.75, 0.35 * tw * day))
+
+
+func _draw_plankton() -> void:
+	var top := _water_surface_y() + 30.0
+	var bottom := _floor_y() - 20.0
+	var hw := data.bowl_radius * (0.95 if data.is_tank else 0.8)
+	for pk in _plankton:
+		var x := bowl_center.x + (pk.x * 2.0 - 1.0) * hw + sin(_time * 0.3 + pk.z) * 30.0
+		var y := lerpf(top, bottom, pk.y) + sin(_time * 0.5 + pk.z * 2.0) * 18.0
+		if not is_in_water(Vector2(x, y)):
+			continue
+		var pulse := 0.55 + 0.45 * sin(_time * 1.3 + pk.z * 3.0)
+		var col := Color(0.25, 0.7, 0.6, 0.6 * pulse * _dark)
+		_glow_layer.draw_texture_rect(_glow, Rect2(x - 14, y - 14, 28, 28), false, col)
+		_glow_layer.draw_circle(Vector2(x, y), 2.2, Color(0.5, 0.9, 0.85, 0.8 * pulse * _dark))
+
+
 # --- Tank and ocean drawing -----------------------------------------------------
 
 ## Shadow on the sand and a faint back pane, drawn behind the water.
@@ -936,11 +1096,19 @@ func _draw_tank_glass() -> void:
 	var top := _tank_top()
 	var bottom := _tank_bottom()
 	var g := data.glass_color
+	var frame := Color(0.16, 0.36, 0.42)
 	for side in [-1.0, 1.0]:
 		var x: float = bowl_center.x + side * hw
 		draw_line(Vector2(x, top), Vector2(x, bottom), g, 8.0)
-		draw_rect(Rect2(x - 7.0, top - 4.0, 14.0, 10.0), g.lightened(0.3))
-	draw_rect(Rect2(bowl_center.x - hw - 4.0, bottom - 2.0, hw * 2.0 + 8.0, 14.0), Color(0.75, 0.88, 0.95, 0.9))
+		# Corner posts: a dark frame with a light edge, like a real tank.
+		draw_rect(Rect2(x - 7.0, top - 8.0, 14.0, 16.0), frame)
+		draw_rect(Rect2(x - 7.0, top - 8.0, 14.0, 3.0), frame.lightened(0.35))
+	# Top rim (open, so only a thin lip) and a solid base.
+	draw_line(Vector2(bowl_center.x - hw, top - 2.0), Vector2(bowl_center.x + hw, top - 2.0), Color(1, 1, 1, 0.35), 3.0)
+	var base := Rect2(bowl_center.x - hw - 10.0, bottom - 4.0, hw * 2.0 + 20.0, 22.0)
+	draw_rect(base, frame)
+	draw_rect(Rect2(base.position, Vector2(base.size.x, 4.0)), frame.lightened(0.35))
+	draw_rect(Rect2(base.position + Vector2(0, base.size.y - 5.0), Vector2(base.size.x, 5.0)), frame.darkened(0.3))
 	# Highlight streaks on the front pane sell "glass" at a glance.
 	draw_line(Vector2(bowl_center.x - hw + 40.0, top + 30.0), Vector2(bowl_center.x - hw + 110.0, top + 160.0), Color(1, 1, 1, 0.35), 10.0)
 	draw_line(Vector2(bowl_center.x - hw + 70.0, top + 30.0), Vector2(bowl_center.x - hw + 100.0, top + 85.0), Color(1, 1, 1, 0.25), 5.0)
