@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 1 of 13: foundations and the Android build. Full plan: [`docs/session-plan.md`](docs/session-plan.md).
+Step 2 of 13: world 1 (beach fishbowl) and the swimming avatar. Full plan: [`docs/session-plan.md`](docs/session-plan.md).
 
 ## Stack
 
