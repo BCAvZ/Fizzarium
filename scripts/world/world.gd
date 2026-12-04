@@ -15,6 +15,8 @@ const SPOT_TAP_RADIUS := 40.0
 @onready var tap_marker: Node2D = $TapMarker
 @onready var plants_node: Node2D = $Plants
 @onready var fruits_node: Node2D = $Fruits
+@onready var fish: Fish = $Fish
+@onready var aim_line: Line2D = $AimLine
 
 ## Centre of the bowl in local coordinates, recomputed when the screen resizes.
 var bowl_center := Vector2.ZERO
@@ -22,6 +24,14 @@ var bowl_center := Vector2.ZERO
 var plants: Dictionary[int, Plant] = {}
 ## What to do when the avatar reaches its target (empty = nothing).
 var _on_arrival := Callable()
+## Fruit currently being dragged for a flick, and where the drag started.
+var _dragged: Fruit
+var _drag_start := Vector2.ZERO
+## A drag shorter than this (px) is a tap, not a flick.
+const FLICK_MIN_DRAG := 24.0
+## Flick speed per px of drag, and the cap.
+const FLICK_POWER := 6.0
+const FLICK_MAX_SPEED := 900.0
 
 
 func _ready() -> void:
@@ -29,6 +39,9 @@ func _ready() -> void:
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
 	avatar.position = bowl_center + Vector2(0, data.bowl_radius * 0.45)
+	fish.world = self
+	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
+	fish.ate.connect(_on_fish_ate)
 
 
 func _layout() -> void:
@@ -43,19 +56,85 @@ func _layout() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var point: Vector2 = make_input_local(event).position
-		var spot := _spot_at(point)
-		var target: Vector2
-		if spot >= 0:
-			# Swim to just above the spot, then act when we get there.
-			target = clamp_to_water(plant_spot_positions()[spot] + Vector2(0, -60))
-			_on_arrival = _interact_with_spot.bind(spot)
-		else:
-			target = clamp_to_water(point)
-			_on_arrival = Callable()
-		avatar.swim_to(target)
-		_show_tap_marker(target)
+	if event is InputEventMouseMotion and _dragged:
+		_update_aim(make_input_local(event).position)
+		return
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var point: Vector2 = make_input_local(event).position
+	if not event.pressed:
+		if _dragged:
+			_release_flick(point)
+		return
+	var fruit := _fruit_at(point)
+	if fruit:
+		# Grab the fruit; on release it flies in the drag direction, like a
+		# throw. The aim line previews where it will go.
+		_dragged = fruit
+		_drag_start = point
+		_update_aim(point)
+		return
+	var spot := _spot_at(point)
+	var target: Vector2
+	if spot >= 0:
+		# Swim to just above the spot, then act when we get there.
+		target = clamp_to_water(plant_spot_positions()[spot] + Vector2(0, -60))
+		_on_arrival = _interact_with_spot.bind(spot)
+	else:
+		target = clamp_to_water(point)
+		_on_arrival = Callable()
+	avatar.swim_to(target)
+	_show_tap_marker(target)
+
+
+func _fruit_at(point: Vector2) -> Fruit:
+	# Touch targets need slack: a 13 px fruit gets a ~45 px grab radius.
+	var best: Fruit = null
+	var best_d := 45.0
+	for f in fruits_node.get_children():
+		var d := point.distance_to(f.position)
+		if d < best_d:
+			best = f
+			best_d = d
+	return best
+
+
+func _update_aim(point: Vector2) -> void:
+	var v := _flick_velocity(point)
+	aim_line.clear_points()
+	if v == Vector2.ZERO or not is_instance_valid(_dragged):
+		return
+	aim_line.add_point(_dragged.position)
+	aim_line.add_point(_dragged.position + v * 0.35)
+
+
+func _flick_velocity(point: Vector2) -> Vector2:
+	var drag := point - _drag_start
+	if drag.length() < FLICK_MIN_DRAG:
+		return Vector2.ZERO
+	return (drag * FLICK_POWER).limit_length(FLICK_MAX_SPEED)
+
+
+func _release_flick(point: Vector2) -> void:
+	var fruit := _dragged
+	_dragged = null
+	aim_line.clear_points()
+	if not is_instance_valid(fruit):
+		return
+	var v := _flick_velocity(point)
+	if v == Vector2.ZERO:
+		# Plain tap on a fruit: give it a little hop toward the fish so a tap
+		# still does something friendly.
+		v = (fish.position - fruit.position).normalized() * 250.0
+	fruit.flick(v)
+	# The avatar turns to watch it go.
+	avatar.face(v.x)
+
+
+func _on_fish_ate(at: Vector2) -> void:
+	var amount := GameState.balance.coins_per_feed
+	GameState.add_coins(amount)
+	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
 
 func _handle_arrival() -> void:
@@ -101,19 +180,23 @@ func _try_plant(spot: int) -> void:
 
 func _harvest(plant: Plant) -> void:
 	var fruit := Fruit.new()
+	fruit.world = self
 	fruits_node.add_child(fruit)
-	fruit.pop_from(to_local(plant.fruit_position()), _floor_y() + randf_range(8.0, 24.0))
+	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
 
 
-## Nearest point inside the water that the avatar may occupy.
-func clamp_to_water(point: Vector2) -> Vector2:
-	var r := data.bowl_radius - data.swim_margin
+## Nearest point inside the water, keeping `margin` px from glass, surface
+## and floor. Default margin fits the avatar.
+func clamp_to_water(point: Vector2, margin := -1.0) -> Vector2:
+	if margin < 0.0:
+		margin = data.swim_margin
+	var r := data.bowl_radius - margin
 	var offset := point - bowl_center
 	if offset.length() > r:
 		offset = offset.limit_length(r)
-	var surface_y := _water_surface_y() + data.swim_margin - bowl_center.y
-	var floor_y := _floor_y() - data.swim_margin * 0.6 - bowl_center.y
+	var surface_y := _water_surface_y() + margin - bowl_center.y
+	var floor_y := _floor_y() - margin * 0.6 - bowl_center.y
 	if offset.y < surface_y or offset.y > floor_y:
 		offset.y = clampf(offset.y, surface_y, floor_y)
 		# Below the surface the bowl is narrower, so clamp x again.

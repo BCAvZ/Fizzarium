@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 3 of 13: planting, growing and harvesting.
+Step 4 of 13: the fish, flick-to-feed and coins. First playable loop.
 
 ## Stack
 

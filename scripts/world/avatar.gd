@@ -27,6 +27,12 @@ func swim_to(target: Vector2) -> void:
 		_facing = signf(target.x - position.x)
 
 
+## Turn left (negative) or right (positive) without moving.
+func face(direction_x: float) -> void:
+	if absf(direction_x) > 1.0:
+		_facing = signf(direction_x)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _moving:

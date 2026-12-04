@@ -1,0 +1,99 @@
+class_name Fish
+extends Node2D
+## The pet fish. Wanders lazily; when hungry it chases fruit it can see and
+## eats it for coins. Flicked (moving) fruit is noticed from further away,
+## which is what makes flicking toward the fish worth doing.
+
+signal ate(at: Vector2)
+
+const NOTICE_RADIUS := 200.0
+const NOTICE_RADIUS_MOVING := 420.0
+const EAT_DISTANCE := 26.0
+
+@export var wander_speed: float = 70.0
+@export var chase_speed: float = 230.0
+@export var color: Color = Color("5aa9ff")
+
+var world: Node2D
+## Seconds since the last meal. Hungry once it passes feed_cooldown_sec.
+var since_meal := 999.0
+var _target := Vector2.ZERO
+var _wander_timer := 0.0
+var _facing := 1.0
+var _time := randf() * TAU
+var _chasing: Fruit
+
+
+func is_hungry() -> bool:
+	return since_meal >= GameState.balance.feed_cooldown_sec
+
+
+func _ready() -> void:
+	_target = position
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	since_meal += delta
+	_chasing = _pick_fruit() if is_hungry() else null
+	var speed := wander_speed
+	if _chasing:
+		_target = _chasing.position
+		speed = chase_speed
+	else:
+		_wander_timer -= delta
+		if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
+			_wander_timer = randf_range(2.0, 4.0)
+			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius
+			_target = world.clamp_to_water(world.bowl_center + offset, 30.0)
+	var to_target := _target - position
+	var step := minf(speed * delta, to_target.length())
+	if to_target.length() > 0.5:
+		position += to_target.normalized() * step
+		if absf(to_target.x) > 3.0:
+			_facing = signf(to_target.x)
+	if _chasing and position.distance_to(_chasing.position) <= EAT_DISTANCE:
+		_eat(_chasing)
+	queue_redraw()
+
+
+func _pick_fruit() -> Fruit:
+	var best: Fruit = null
+	var best_dist := INF
+	for f in world.fruits_node.get_children():
+		var fruit := f as Fruit
+		if fruit == null or fruit.is_queued_for_deletion():
+			continue
+		var d := position.distance_to(fruit.position)
+		var radius := NOTICE_RADIUS_MOVING if fruit.is_moving() else NOTICE_RADIUS
+		if d <= radius and d < best_dist:
+			best = fruit
+			best_dist = d
+	return best
+
+
+func _eat(fruit: Fruit) -> void:
+	fruit.queue_free()
+	since_meal = 0.0
+	_chasing = null
+	ate.emit(position)
+	# Chomp: quick squash.
+	var tween := create_tween()
+	tween.tween_property(self, "scale", Vector2(1.3, 0.75), 0.07)
+	tween.tween_property(self, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _draw() -> void:
+	var wiggle := sin(_time * (9.0 if _chasing else 3.0)) * 0.25
+	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing, 1))
+	# Tail
+	draw_colored_polygon(PackedVector2Array([Vector2(-16, 0), Vector2(-34, -14 + wiggle * 20), Vector2(-34, 14 + wiggle * 20)]), color.darkened(0.2))
+	# Body: an ellipse via scaled circle
+	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing * 1.25, 0.9))
+	draw_circle(Vector2.ZERO, 20, color)
+	draw_set_transform(Vector2.ZERO, 0, Vector2(_facing, 1))
+	draw_circle(Vector2(12, -4), 6, Color.WHITE)
+	draw_circle(Vector2(13, -4), 3.5, Color("2b2b3a"))
+	if is_hungry():
+		# Mouth open = hungry, the only "tutorial" the player needs.
+		draw_circle(Vector2(23, 4), 4, Color("2b2b3a"))

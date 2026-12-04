@@ -1,34 +1,55 @@
 class_name Fruit
 extends Node2D
-## A harvested fruit. Pops off the plant, then sinks slowly to the floor and
-## waits there. Step 4 lets the player flick it toward the fish.
+## A harvested fruit. Pops off the plant and sinks slowly. The player can
+## flick it: it then glides through the water, slowed by drag, bouncing off
+## the glass. A hungry fish nearby will chase it.
 
-var floor_y := 0.0
-var _sink_speed := 0.0
+const RADIUS := 13.0
+## Water drag per second (fraction of speed kept is exp(-DRAG * dt)).
+const DRAG := 1.6
+const SINK_ACCEL := 60.0
+const MAX_SINK := 50.0
+
+var velocity := Vector2.ZERO
+## Set by World so the fruit knows the water's shape.
+var world: Node2D
 var _time := randf() * TAU
 
 
-func pop_from(start: Vector2, rest_floor_y: float) -> void:
+func pop_from(start: Vector2) -> void:
 	position = start
-	floor_y = rest_floor_y
+	velocity = Vector2(randf_range(-30, 30), -60)
 	scale = Vector2.ZERO
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2.ONE * 1.3, 0.12)
 	tween.tween_property(self, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
-	tween.parallel().tween_property(self, "position:y", start.y - 30.0, 0.25).set_ease(Tween.EASE_OUT)
+
+
+func flick(v: Vector2) -> void:
+	velocity = v
+
+
+func is_moving() -> bool:
+	return velocity.length() > 40.0
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	if position.y < floor_y:
-		# Water drag: fall at a gentle capped speed.
-		_sink_speed = minf(_sink_speed + 60.0 * delta, 50.0)
-		position.y = minf(position.y + _sink_speed * delta, floor_y)
+	# Drag slows it smoothly; exp() keeps it frame-rate independent.
+	velocity *= exp(-DRAG * delta)
+	velocity.y = minf(velocity.y + SINK_ACCEL * delta, maxf(velocity.y, MAX_SINK))
+	var next := position + velocity * delta
+	var clamped: Vector2 = world.clamp_to_water(next, RADIUS)
+	if not clamped.is_equal_approx(next):
+		# Hit the glass, surface or floor: lose most speed, bounce back a bit.
+		var normal := (clamped - next).normalized()
+		velocity = velocity.bounce(normal) * 0.4 if normal != Vector2.ZERO else Vector2.ZERO
+	position = clamped
 	queue_redraw()
 
 
 func _draw() -> void:
-	var wobble := sin(_time * 3.0) * 1.5 if position.y < floor_y else 0.0
-	draw_circle(Vector2(wobble, 0), 13, Color("ff5d73"))
+	var wobble := sin(_time * 3.0) * 1.5 if velocity.length() > 5.0 else 0.0
+	draw_circle(Vector2(wobble, 0), RADIUS, Color("ff5d73"))
 	draw_circle(Vector2(wobble - 4, -4), 4, Color(1, 1, 1, 0.6))
 	draw_line(Vector2(wobble, -12), Vector2(wobble + 3, -18), Color("2e8b57"), 3)
