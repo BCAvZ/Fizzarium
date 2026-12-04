@@ -61,12 +61,20 @@ A bigger optional reset (empty the pond for a permanent multiplier + unlock new 
 ## Pacing (tuned 2026-12-04)
 
 Target is about 2 hours to the ending. `python3 tools/pace_sim.py` plays an idealized
-run (4 s per fruit, cheapest upgrade each night) and currently reports bowl 27 min,
-pond 23 min, ocean 50 min, 100 min total; real players are slower. Levers live in
-`data/worlds/*.tres` (meals_to_leave 450 / 2000 / 4500, value_mult 1 / 2 / 4,
-cost_mult 1 / 3 / 9) and `data/upgrades/*.tres`. Repeatable upgrades cost more in
-later worlds (price × cost_mult). Late-game coins still pile up: the automation step
-(bubble wand) is meant to be the big coin sink, so re-run the sim after it lands.
+run (4 s per fruit, cheapest upgrade each night, bubble wand included) and currently
+reports bowl 30 min, pond 27 min, ocean 50 min, 107 min total; real players are slower.
+Levers live in `data/worlds/*.tres` (meals_to_leave 600 / 3600 / 9000, value_mult
+1 / 2 / 4, cost_mult 1 / 3 / 9) and `data/upgrades/*.tres`. Repeatable upgrades cost
+more in later worlds (price × cost_mult). Coins still pile up late in the ocean once
+everything is maxed; endless free play will want a cosmetic coin sink later.
+
+## Automation (step 11)
+
+Bubble wand (400, one-time): by day, the ripe fruit nearest Zzz is blown into a
+bubble every 10 s and floats over to be eaten (normal pay, never a trick shot).
+Bigger bubbles (300 × 1.9 per level, 8 levels, shown once the wand is owned):
+20% more often per level. At night bubbles pop. Flicking still pays trick bonuses,
+so the wand keeps things ticking without replacing play.
 
 ## Explicitly deferred
 - Full prestige/reset-for-multiplier system (post-v1)

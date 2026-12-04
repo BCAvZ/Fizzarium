@@ -25,6 +25,10 @@ var thrown := false
 var trick_name := ""
 var trick_shot: bool:
 	get: return trick_name != ""
+## Bubble wand: the fruit rides a bubble straight to Zzz. Counts as thrown
+## (so it is always eaten on contact) but never as a trick shot.
+var bubbled := false
+const BUBBLE_SPEED := 150.0
 ## True once it has fallen outside the bowl and is fading away.
 var _lost := false
 ## Set by World so the fruit knows the water's shape.
@@ -55,6 +59,9 @@ func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
 	if _lost:
+		return
+	if bubbled:
+		_float_to_fish(delta)
 		return
 	var r := seed.fruit_radius
 	var in_water: bool = world.is_in_water(position)
@@ -101,6 +108,26 @@ func _process(delta: float) -> void:
 	position = next
 
 
+func bubble() -> void:
+	bubbled = true
+	thrown = true
+	trick_name = ""
+
+
+## Drift toward Zzz with a little wobble. At night (Zzz asleep) the bubble
+## pops and the fruit sinks like any other.
+func _float_to_fish(delta: float) -> void:
+	if not GameState.is_day():
+		bubbled = false
+		thrown = false
+		velocity = Vector2.ZERO
+		return
+	var to_fish: Vector2 = world.fish.position - position
+	var desired := to_fish.normalized() * BUBBLE_SPEED + Vector2(0, sin(_time * 4.0) * 25.0)
+	velocity = velocity.lerp(desired, minf(1.0, 3.0 * delta))
+	position += velocity * delta
+
+
 func _draw() -> void:
 	var wobble := sin(_time * 3.0) * 1.5 if velocity.length() > 5.0 and not _lost else 0.0
 	var r := seed.fruit_radius
@@ -109,3 +136,7 @@ func _draw() -> void:
 	draw_circle(Vector2(wobble, 0), r, seed.fruit_color)
 	draw_circle(Vector2(wobble - r * 0.3, -r * 0.3), r * 0.3, Color(1, 1, 1, 0.6))
 	draw_line(Vector2(wobble, -r + 1), Vector2(wobble + 3, -r - 5), seed.leaf_color, 3)
+	if bubbled:
+		draw_circle(Vector2.ZERO, r + 10, Color(0.8, 0.95, 1.0, 0.18))
+		draw_arc(Vector2.ZERO, r + 10, 0, TAU, 32, Color(0.9, 1.0, 1.0, 0.7), 2.0)
+		draw_circle(Vector2(-(r + 3) * 0.5, -(r + 3) * 0.6), 3.0, Color(1, 1, 1, 0.8))

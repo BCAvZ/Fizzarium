@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"juicier_fruit"
 display_name = "Juicier fruit"
-description = "Each meal pays 25% more coins."
+description = "Each meal pays 15% more coins."
 base_cost = 80
 cost_growth = 1.9
 max_level = 10

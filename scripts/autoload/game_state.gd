@@ -37,6 +37,8 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/kick_boots.tres"),
 	preload("res://data/upgrades/seed_golden_coral.tres"),
 	preload("res://data/upgrades/shell_basket.tres"),
+	preload("res://data/upgrades/bubble_wand.tres"),
+	preload("res://data/upgrades/bubble_speed.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),
@@ -136,7 +138,7 @@ func upgrade_cost(up: UpgradeData) -> int:
 ## Buys the next level if affordable. Returns true on success.
 func buy_upgrade(up: UpgradeData) -> bool:
 	var level := level_of(up.id)
-	if level >= up.max_level or not spend_coins(upgrade_cost(up)):
+	if level >= up.max_level or not is_available(up) or not spend_coins(upgrade_cost(up)):
 		return false
 	upgrade_levels[String(up.id)] = level + 1
 	upgrades_changed.emit()
@@ -188,6 +190,16 @@ func seed_cost(sd: SeedData) -> int:
 
 func has(id: StringName) -> bool:
 	return level_of(id) > 0
+
+
+## Whether the shop should list this upgrade yet.
+func is_available(up: UpgradeData) -> bool:
+	return up.requires == &"" or has(up.requires)
+
+
+## Seconds between bubble-wand deliveries: 10 s, 20% quicker per level.
+func bubble_interval() -> float:
+	return 10.0 * pow(0.8, level_of(&"bubble_speed"))
 
 
 func unlocked_seeds() -> Array[SeedData]:
