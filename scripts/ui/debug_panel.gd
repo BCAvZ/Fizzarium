@@ -35,6 +35,9 @@ func _ready() -> void:
 	_speed_button = _make_button("Speed x1", _on_speed)
 	_panel.add_child(_speed_button)
 	_panel.add_child(_make_button("+100 coins", func(): GameState.add_coins(100)))
+	_panel.add_child(_make_button("Reset save", func():
+		Engine.time_scale = 1.0
+		GameState.reset_game()))
 
 
 func _make_button(text: String, on_press: Callable) -> Button:

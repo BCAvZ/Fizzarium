@@ -10,6 +10,11 @@ var out := "/tmp"
 func _initialize() -> void:
 	if OS.get_cmdline_user_args().size() > 0:
 		out = OS.get_cmdline_user_args()[0]
+	# Start from a fresh game, not whatever was saved last.
+	var gs := root.get_node("GameState")
+	DirAccess.remove_absolute(gs.SAVE_PATH)
+	gs.loaded_sections = {}
+	gs.coins = gs.balance.starting_coins
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world = main.get_node("World")
