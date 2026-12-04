@@ -14,6 +14,7 @@ func _initialize() -> void:
 	gs.upgrade_levels = {"more_spots": 3}
 	gs.world_index = 0
 	gs.coins = 500
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main  # so reload_current_scene() works from a --script run

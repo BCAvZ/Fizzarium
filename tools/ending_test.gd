@@ -16,6 +16,7 @@ func _initialize() -> void:
 	gs.zzz_growth = 0.0
 	gs.finished = false
 	gs.coins = 5000
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main

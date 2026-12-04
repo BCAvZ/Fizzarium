@@ -34,8 +34,27 @@ var _water: AudioStreamPlayer
 var _rain: AudioStreamPlayer
 
 
+const SETTINGS_PATH := "user://settings.cfg"
+
+
+## Settings live apart from the save game, so "Start over" keeps them.
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "sfx", sfx_enabled)
+	cfg.set_value("audio", "ambience", ambience_enabled)
+	cfg.save(SETTINGS_PATH)
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		sfx_enabled = cfg.get_value("audio", "sfx", true)
+		ambience_enabled = cfg.get_value("audio", "ambience", true)
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_settings()
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
