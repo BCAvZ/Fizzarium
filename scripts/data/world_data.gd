@@ -6,6 +6,14 @@ extends Resource
 @export var display_name: String = "Beach fishbowl"
 
 @export_group("Container")
+## Height / width of the container: 1 = round bowl, < 1 = wide flat pond.
+@export var height_ratio: float = 1.0
+## Glass walls with an opening on top (bowl), or open water in the ground (pond).
+@export var has_glass: bool = true
+## Vertical centre of the container, as a fraction of screen height.
+@export var center_y: float = 0.52
+## Where the ground starts, in container radii below the centre (negative = above).
+@export var horizon: float = 0.6
 ## Radius of the round bowl in pixels. Ponds/ocean will reuse it as a size hint.
 @export var bowl_radius: float = 300.0
 ## Water surface height, as a fraction of the bowl from the top (0 = full).
@@ -22,7 +30,22 @@ extends Resource
 @export var floor_color: Color = Color("e6c88a")
 @export var glass_color: Color = Color(1, 1, 1, 0.55)
 
+@export var bank_color: Color = Color("8a6a45")
+
+@export_group("Progress")
+## Meals (weighted by fruit value) Zzz needs before it can leave this world.
+@export var meals_to_leave: float = 250.0
+## Zzz's draw size when arriving here; grows up to +60% before leaving.
+@export var zzz_size: float = 2.6
+## Fruit coin multiplier and seed price multiplier for this world.
+@export var value_mult: float = 1.0
+@export var cost_mult: float = 1.0
+## Name of the next world, shown on the leap button. Empty = last world.
+@export var next_name: String = "the pond"
+
 @export_group("Plants")
+## Spots on top of the shop's count, for bigger worlds.
+@export var extra_spots: int = 0
 ## All possible plant spots along the bowl floor, as fractions of the floor
 ## width (0..1), left to right.
 @export var plant_spots: PackedFloat32Array = PackedFloat32Array([0.1, 0.24, 0.37, 0.5, 0.63, 0.76, 0.9])

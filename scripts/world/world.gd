@@ -41,6 +41,8 @@ const FLICK_MAX_SPEED := 900.0
 
 
 func _ready() -> void:
+	# The current world (bowl, pond, ocean) comes from the save.
+	data = GameState.current_world()
 	get_viewport().size_changed.connect(_layout)
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
@@ -48,11 +50,16 @@ func _ready() -> void:
 	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
 	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
+	fish.base_size = data.zzz_size
 	fish.ate.connect(_on_fish_ate)
 	GameState.upgrades_changed.connect(queue_redraw)
 	add_to_group("persist")
 	if GameState.loaded_sections.has(String(name)):
 		load_state(GameState.loaded_sections[String(name)])
+	GameState.leap_requested.connect(_play_leap)
+	if GameState.just_arrived:
+		GameState.just_arrived = false
+		_play_arrival()
 
 
 func _process(delta: float) -> void:
@@ -80,8 +87,9 @@ func _update_rain(delta: float) -> void:
 		d.y += d.z * delta
 		# Drops hitting the glass stop there; only the opening lets rain in.
 		var dx := d.x - bowl_center.x
-		var hits_glass := absf(dx) < data.bowl_radius and absf(dx) > data.opening_width * 0.5 \
-				and d.y > bowl_center.y - sqrt(data.bowl_radius ** 2 - dx * dx)
+		var hits_glass := data.has_glass and absf(dx) < data.bowl_radius \
+				and absf(dx) > data.opening_width * 0.5 \
+				and d.y > bowl_center.y - _sq() * sqrt(data.bowl_radius ** 2 - dx * dx)
 		if d.y > size.y or hits_glass:
 			d = Vector3(randf() * size.x, randf_range(-60, 0), d.z)
 		_rain_drops[i] = d
@@ -89,14 +97,14 @@ func _update_rain(delta: float) -> void:
 
 ## Where Zzz sleeps: tucked under the big background leaf.
 func sleep_spot() -> Vector2:
-	return clamp_to_water(bowl_center + Vector2(-data.bowl_radius * 0.3, data.bowl_radius * 0.7), 75.0)
+	return clamp_to_water(bowl_center + Vector2(-data.bowl_radius * 0.3, data.bowl_radius * 0.7 * _sq()), 30.0 * fish.size())
 
 
 func _layout() -> void:
 	# With stretch aspect "expand", a wide phone gets a wider viewport than
 	# 1280. Re-centre so the bowl stays in the middle on every screen.
 	var size := get_viewport_rect().size
-	bowl_center = Vector2(size.x * 0.5, size.y * 0.52)
+	bowl_center = Vector2(size.x * 0.5, size.y * data.center_y)
 	var spots := plant_spot_positions()
 	for i in plants:
 		plants[i].position = spots[i]
@@ -107,7 +115,7 @@ func _layout() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# At night the pond rests; the night screen handles input.
-	if not GameState.is_day():
+	if not GameState.is_day() or fish.scripted:
 		return
 	if event is InputEventMouseMotion and _dragged:
 		_update_aim(make_input_local(event).position)
@@ -205,6 +213,7 @@ func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float) -> void:
 		amount *= GameState.balance.trick_shot_multiplier
 		FloatingText.spawn(self, at + Vector2(-40, -40), trick_name, Color("9dffb0"))
 	GameState.add_coins(amount, true)
+	GameState.add_growth(value_mult)
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
 
@@ -225,13 +234,6 @@ func _spot_at(point: Vector2) -> int:
 		if absf(point.x - spot.x) <= SPOT_TAP_RADIUS and point.y >= top and point.y <= spot.y + 40.0:
 			return i
 	return -1
-
-
-## The point on the bowl floor at x, kept away from the glass.
-func floor_point(x: float) -> Vector2:
-	var y := _floor_y()
-	var half := sqrt(maxf(data.bowl_radius ** 2 - (y - bowl_center.y) ** 2, 0.0)) - 30.0
-	return Vector2(clampf(x, bowl_center.x - half, bowl_center.x + half), y)
 
 
 func _interact_with_spot(spot: int) -> void:
@@ -308,7 +310,7 @@ func _add_fruit(at: Vector2, sd: SeedData) -> Fruit:
 func _try_plant(spot: int) -> void:
 	var at := plant_spot_positions()[spot]
 	var sd := GameState.selected_seed
-	var cost := sd.cost
+	var cost := GameState.seed_cost(sd)
 	if not GameState.spend_coins(cost):
 		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
 		return
@@ -323,33 +325,53 @@ func _harvest(plant: Plant) -> void:
 	plant.harvest()
 
 
+# --- Container geometry ------------------------------------------------------
+# Containers are ellipses: the bowl is a circle (height_ratio 1), the pond a
+# wide flat one. The maths is done in "circle space", where the ellipse is
+# squashed back into a circle of radius bowl_radius, so every formula stays
+# the simple circle version.
+
+## Height / width of the container.
+func _sq() -> float:
+	return data.height_ratio
+
+
+func _to_c(p: Vector2) -> Vector2:
+	return (p - bowl_center) * Vector2(1.0, 1.0 / _sq())
+
+
+func _from_c(q: Vector2) -> Vector2:
+	return bowl_center + q * Vector2(1.0, _sq())
+
+
 ## Nearest point inside the water, keeping `margin` px from glass, surface
 ## and floor. Default margin fits the avatar.
 func clamp_to_water(point: Vector2, margin := -1.0) -> Vector2:
 	if margin < 0.0:
 		margin = data.swim_margin
 	var r := data.bowl_radius - margin
-	var offset := point - bowl_center
-	if offset.length() > r:
-		offset = offset.limit_length(r)
-	var surface_y := _water_surface_y() + margin - bowl_center.y
-	var floor_y := _floor_y() - margin * 0.6 - bowl_center.y
-	if offset.y < surface_y or offset.y > floor_y:
-		offset.y = clampf(offset.y, surface_y, floor_y)
-		# Below the surface the bowl is narrower, so clamp x again.
-		var half_width := sqrt(maxf(r * r - offset.y * offset.y, 0.0))
-		offset.x = clampf(offset.x, -half_width, half_width)
-	return bowl_center + offset
+	var q := _to_c(point)
+	if q.length() > r:
+		q = q.limit_length(r)
+	var surface_c := (_water_surface_y() + margin - bowl_center.y) / _sq()
+	var floor_c := (_floor_y() - margin * 0.6 - bowl_center.y) / _sq()
+	if q.y < surface_c or q.y > floor_c:
+		q.y = clampf(q.y, surface_c, floor_c)
+		# Up near the surface or down at the floor the container is narrower.
+		var half_width := sqrt(maxf(r * r - q.y * q.y, 0.0))
+		q.x = clampf(q.x, -half_width, half_width)
+	return _from_c(q)
 
 
-## Positions of the unlocked plant spots on the bowl floor. Spots unlock in
+## Positions of the unlocked plant spots on the floor. Spots unlock in
 ## data.spot_unlock_order (middle first), so buying "More plant spots" never
 ## moves a plant that's already in the ground.
 func plant_spot_positions() -> PackedVector2Array:
 	var spots := PackedVector2Array()
-	var floor_y := bowl_center.y + data.bowl_radius * 0.78
-	var half := sqrt(data.bowl_radius ** 2 - (floor_y - bowl_center.y) ** 2)
-	var count := mini(GameState.plant_slot_count(), data.plant_spots.size())
+	var r := data.bowl_radius
+	var floor_y := bowl_center.y + r * 0.78 * _sq()
+	var half := sqrt(r * r - (r * 0.78) ** 2)
+	var count := mini(GameState.plant_slot_count() + data.extra_spots, data.plant_spots.size())
 	for i in count:
 		var f := data.plant_spots[data.spot_unlock_order[i]]
 		spots.append(Vector2(bowl_center.x - half + 2.0 * half * f, floor_y))
@@ -357,7 +379,14 @@ func plant_spot_positions() -> PackedVector2Array:
 
 
 func _floor_y() -> float:
-	return bowl_center.y + data.bowl_radius * 0.74
+	return bowl_center.y + data.bowl_radius * 0.74 * _sq()
+
+
+## The point on the floor at x, kept away from the container's edge.
+func floor_point(x: float) -> Vector2:
+	var r := data.bowl_radius
+	var half := sqrt(maxf(r * r - (r * 0.74) ** 2, 0.0)) - 30.0
+	return Vector2(clampf(x, bowl_center.x - half, bowl_center.x + half), _floor_y())
 
 
 # --- Geometry helpers used by fruit physics -------------------------------
@@ -367,35 +396,36 @@ func water_surface_y() -> float:
 
 
 func is_in_water(p: Vector2) -> bool:
-	return p.y >= _water_surface_y() and p.y <= _floor_y() \
-			and p.distance_to(bowl_center) <= data.bowl_radius
+	return p.y >= _water_surface_y() and p.y <= _floor_y() and is_inside_bowl(p)
 
 
 func is_inside_bowl(p: Vector2) -> bool:
-	return p.distance_to(bowl_center) <= data.bowl_radius
+	return _to_c(p).length() <= data.bowl_radius
 
 
-## True where the open top of the bowl is: things pass the rim here.
+## True where the open top is: things pass the rim here. A pond is all top.
 func in_opening(p: Vector2) -> bool:
+	if not data.has_glass:
+		return p.y < bowl_center.y
 	return p.y < bowl_center.y and absf(p.x - bowl_center.x) < data.opening_width * 0.5
 
 
-## Moving from a to b passes through the glass (not the opening).
+## Moving from a to b passes through the container wall (not the opening).
 func crosses_glass(a: Vector2, b: Vector2) -> bool:
 	if is_inside_bowl(a) == is_inside_bowl(b):
 		return false
 	return not (in_opening(a) or in_opening(b))
 
 
-## Surface normal of the glass at p, pointing toward p's side.
+## Surface normal of the wall at p, pointing toward p's side.
 func glass_normal(p: Vector2) -> Vector2:
-	var out := (p - bowl_center).normalized()
+	var out := (_to_c(p) * Vector2(1.0, 1.0 / _sq())).normalized()
 	return -out if is_inside_bowl(p) else out
 
 
-## Height of the beach outside the bowl.
+## Height of the ground outside the container.
 func ground_y() -> float:
-	return bowl_center.y + data.bowl_radius * 0.6
+	return bowl_center.y + data.bowl_radius * data.horizon * _sq()
 
 
 func _opening_half_angle() -> float:
@@ -403,40 +433,50 @@ func _opening_half_angle() -> float:
 
 
 func _water_surface_y() -> float:
-	return bowl_center.y - data.bowl_radius + 2.0 * data.bowl_radius * data.water_line
+	return bowl_center.y + (-data.bowl_radius + 2.0 * data.bowl_radius * data.water_line) * _sq()
 
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	var horizon := bowl_center.y + data.bowl_radius * 0.6
+	var horizon := ground_y()
 	draw_rect(Rect2(0, 0, size.x, horizon), data.sky_color)
 	draw_rect(Rect2(0, horizon, size.x, size.y - horizon), data.ground_color)
 	# Sky darkens toward night; the sun arcs from left to right over the day.
 	var p := GameState.day_progress()
 	if GameState.is_day():
-		var sun := Vector2(lerpf(size.x * 0.06, size.x * 0.94, p), 230.0 - sin(p * PI) * 170.0)
+		# Rises from just above the horizon, peaks near the top of the screen.
+		var low := minf(horizon - 50.0, 230.0)
+		var sun := Vector2(lerpf(size.x * 0.06, size.x * 0.94, p), low - sin(p * PI) * (low - 70.0))
 		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
 		draw_circle(sun, 44, Color("ffe27a"))
 	else:
 		draw_circle(Vector2(size.x * 0.85, 90), 34, Color("f4f1d0"))
 
 	var r := data.bowl_radius
-	# Shadow under the bowl.
-	draw_set_transform(bowl_center + Vector2(0, r * 0.95), 0, Vector2(1, 0.18))
-	draw_circle(Vector2.ZERO, r * 0.85, Color(0, 0, 0, 0.15))
-	draw_set_transform(Vector2.ZERO)
+	if data.has_glass:
+		# Shadow under the bowl.
+		draw_set_transform(bowl_center + Vector2(0, r * 0.95 * _sq()), 0, Vector2(1, 0.18))
+		draw_circle(Vector2.ZERO, r * 0.85, Color(0, 0, 0, 0.15))
+		draw_set_transform(Vector2.ZERO)
+	else:
+		# Pond: a muddy bank around the dip in the ground.
+		draw_colored_polygon(_circle_below(ground_y() - 4.0, r + 26.0), data.bank_color)
 
 	draw_colored_polygon(_water_polygon(), data.water_color)
 	_draw_bed_leaf()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
-	# Glass rim and a highlight streak.
-	# Glass rim with an opening at the top (rain gets in, fruit can fly out).
-	var a := _opening_half_angle()
-	draw_arc(bowl_center, r, -PI / 2 + a, 3 * PI / 2 - a, 96, data.glass_color, 6, true)
-	for side in [-1.0, 1.0]:
-		var lip := bowl_center + Vector2(cos(-PI / 2 + side * a), sin(-PI / 2 + side * a)) * r
-		draw_circle(lip, 6, data.glass_color)
-	draw_arc(bowl_center, r - 22, deg_to_rad(200), deg_to_rad(245), 24, Color(1, 1, 1, 0.5), 10, true)
+	if data.has_glass:
+		# Glass rim with an opening at the top (rain gets in, fruit can fly out),
+		# and a highlight streak.
+		var a := _opening_half_angle()
+		draw_set_transform(bowl_center, 0, Vector2(1, _sq()))
+		draw_arc(Vector2.ZERO, r, -PI / 2 + a, 3 * PI / 2 - a, 96, data.glass_color, 6, true)
+		for side in [-1.0, 1.0]:
+			draw_circle(Vector2(cos(-PI / 2 + side * a), sin(-PI / 2 + side * a)) * r, 6, data.glass_color)
+		draw_arc(Vector2.ZERO, r - 22, deg_to_rad(200), deg_to_rad(245), 24, Color(1, 1, 1, 0.5), 10, true)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		_draw_reeds()
 	# Empty spots show a little seed mound so it's obvious where to tap.
 	var spots := plant_spot_positions()
 	for i in spots.size():
@@ -451,7 +491,8 @@ func _draw() -> void:
 		var surface := _water_surface_y()
 		for k in 5:
 			var t := fmod(_time * 0.9 + k * 0.37, 1.0)
-			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * data.opening_width * 0.45
+			var spread := data.opening_width * 0.45 if data.has_glass else data.bowl_radius * 0.8
+			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * spread
 			draw_set_transform(Vector2(rx, surface), 0, Vector2(1, 0.3))
 			draw_arc(Vector2.ZERO, 6 + t * 26, 0, TAU, 24, Color(1, 1, 1, (1.0 - t) * 0.6 * _rain), 2.0)
 		draw_set_transform(Vector2.ZERO)
@@ -459,7 +500,7 @@ func _draw() -> void:
 
 ## A big background leaf on the left: Zzz's bed at night.
 func _draw_bed_leaf() -> void:
-	var base := bowl_center + Vector2(-data.bowl_radius * 0.62, data.bowl_radius * 0.74)
+	var base := Vector2(bowl_center.x - data.bowl_radius * 0.62, _floor_y())
 	var col := Color(0.2, 0.5, 0.35, 0.8)
 	var pts := PackedVector2Array()
 	# Stem up and arching over to the right, wide leaf blade on top.
@@ -478,16 +519,34 @@ func _draw_bed_leaf() -> void:
 	draw_colored_polygon(blade, Color(0.25, 0.6, 0.4, 0.85))
 
 
-## The part of the bowl circle below a horizontal line, as a polygon.
-func _circle_below(y_line: float) -> PackedVector2Array:
+## Reeds at both ends of the pond.
+func _draw_reeds() -> void:
 	var r := data.bowl_radius
-	var dy := y_line - bowl_center.y
+	for side in [-1.0, 1.0]:
+		for k in 5:
+			var x: float = bowl_center.x + side * (r + 10.0 - k * 14.0)
+			# On the grass beside the pond's widest point, clear of the HUD.
+			var y := bowl_center.y + 10.0
+			var h := 70.0 + (k * 37 % 50)
+			var sway := sin(_time * 1.3 + k) * 4.0
+			draw_line(Vector2(x, y), Vector2(x + sway, y - h), Color("4f7a3a"), 4.0, true)
+			if k % 2 == 0:
+				draw_set_transform(Vector2(x + sway, y - h + 10), 0, Vector2(0.5, 1.4))
+				draw_circle(Vector2.ZERO, 8, Color("6b4a2b"))
+				draw_set_transform(Vector2.ZERO)
+
+
+## The part of the container below a horizontal line, as a polygon.
+## radius_override draws a bigger ellipse (the pond's bank).
+func _circle_below(y_line: float, radius_override := -1.0) -> PackedVector2Array:
+	var r := data.bowl_radius if radius_override < 0.0 else radius_override
+	var dy := (y_line - bowl_center.y) / _sq()
 	var start := asin(clampf(dy / r, -1.0, 1.0))  # angle where the line meets the circle
 	var points := PackedVector2Array()
 	var steps := 64
 	for i in steps + 1:
 		var a := lerpf(start, PI - start, float(i) / steps)
-		points.append(bowl_center + Vector2(cos(a), sin(a)) * r)
+		points.append(_from_c(Vector2(cos(a), sin(a)) * r))
 	return points
 
 
@@ -497,6 +556,66 @@ func _water_polygon() -> PackedVector2Array:
 
 func _floor_polygon() -> PackedVector2Array:
 	return _circle_below(_floor_y())
+
+
+# --- World change ------------------------------------------------------------
+
+## Zzz swims to Fi, Fi climbs on, and Zzz leaps out of the top of the
+## container toward the next world. Then the scene reloads into it.
+func _play_leap() -> void:
+	fish.scripted = true
+	fish.sleeping = false
+	avatar.set_process(false)
+	var tw := create_tween()
+	# 1. Swim down to Fi.
+	tw.tween_property(fish, "position", avatar.position + Vector2(0, -20.0 * fish.size()), 1.6) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 2. Fi hops on.
+	tw.tween_callback(avatar.hop)
+	tw.tween_interval(0.4)
+	tw.tween_callback(func(): _riding = true)
+	# 3. Rise to just under the surface, centre.
+	var launch := Vector2(bowl_center.x - 60.0, _water_surface_y() + 20.0 * fish.size())
+	tw.tween_property(fish, "position", launch, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# 4. Leap: a parabola up through the opening and off screen to the right.
+	tw.tween_method(_leap_arc.bind(launch), 0.0, 1.0, 1.8)
+	tw.tween_callback(func(): FloatingText.spawn(self, bowl_center + Vector2(0, -data.bowl_radius * _sq()), "Off to %s!" % data.next_name, Color.WHITE, 1.6, 60.0, 44))
+	tw.tween_interval(1.0)
+	tw.tween_callback(GameState.advance_world)
+
+
+var _riding := false
+
+
+func _leap_arc(t: float, start: Vector2) -> void:
+	var end := Vector2(get_viewport_rect().size.x + 200.0, start.y - 120.0)
+	var peak := 380.0 + data.bowl_radius * _sq()
+	fish.position = start.lerp(end, t) + Vector2(0, -4.0 * peak * t * (1.0 - t))
+	fish.rotation = lerpf(-0.6, 0.6, t)
+
+
+## On arrival in a new world: Zzz (with Fi) drops in from above with a splash.
+func _play_arrival() -> void:
+	fish.scripted = true
+	avatar.set_process(false)
+	_riding = true
+	var land := Vector2(bowl_center.x, _water_surface_y() + 40.0 * fish.size() * 0.5)
+	fish.position = Vector2(bowl_center.x - 300.0, -150.0)
+	var tw := create_tween()
+	tw.tween_property(fish, "position", land, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): FloatingText.spawn(self, land + Vector2(-80, -60), "Splash! Welcome to the %s" % data.display_name.to_lower(), Color.WHITE, 2.0, 80.0, 40))
+	tw.tween_property(fish, "position", clamp_to_water(bowl_center, 30.0 * fish.size()), 1.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		_riding = false
+		avatar.position = floor_point(bowl_center.x)
+		avatar.set_process(true)
+		avatar.hop()
+		fish.scripted = false)
+
+
+func _physics_process(_delta: float) -> void:
+	if _riding:
+		avatar.position = fish.position + Vector2(-4.0 * fish.size(), -14.0 * fish.size())
 
 
 func _show_tap_marker(at: Vector2) -> void:

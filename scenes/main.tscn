@@ -31,6 +31,24 @@ offset_bottom = 120.0
 theme_override_font_sizes/font_size = 26
 text = "Day 1"
 
+[node name="GrowthLabel" type="Label" parent="HUD"]
+offset_left = 34.0
+offset_top = 120.0
+offset_right = 334.0
+offset_bottom = 150.0
+theme_override_font_sizes/font_size = 20
+text = "Zzz growth"
+
+[node name="GrowthBar" type="ProgressBar" parent="HUD"]
+unique_name_in_owner = true
+offset_left = 34.0
+offset_top = 150.0
+offset_right = 254.0
+offset_bottom = 170.0
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
 [node name="SeedBar" type="HBoxContainer" parent="HUD"]
 anchors_preset = 2
 anchor_top = 1.0

@@ -14,6 +14,7 @@
 - **Seeds:** Kelp berry (default), Bubble pod (2x fast, 0.6x value), Golden coral (2x slow, 3x value). **Tools:** Kick boots (tap a fruit = perfect kick to Zzz), Shell basket (harvest all ripe at once). Bubble wand saved for automation.
 - **Sound notes (step 12):** trick shots need a satisfying chime ("bing bong"); slow coral play should feel peaceful.
 - **One coin.** Shop opens only at night. Night = rain and darkness, the fish hides under a background leaf and sleeps. Morning = rain stops, sun out, fish is hungry and looks for food.
+- **World change:** Zzz grows with every meal (weighted by fruit value; HUD bar). When full, the night panel offers "Leap to the pond with Fi": Zzz swims to Fi, Fi climbs on, Zzz leaps out of the opening. **Coins, seeds, tools and upgrades carry over; the new world starts empty** with more spots, 3x fruit value and 3x seed prices (Bart, 2026-12-04).
 - Godot **4.7.2**, GL Compatibility renderer (runs on the widest range of phones).
 
 ## Design pillars (why this genre, why this game)

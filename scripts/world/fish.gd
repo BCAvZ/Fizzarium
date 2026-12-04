@@ -8,9 +8,9 @@ signal ate(at: Vector2, trick_name: String, value_mult: float)
 
 const NOTICE_RADIUS := 200.0
 const NOTICE_RADIUS_MOVING := 420.0
-const EAT_DISTANCE := 58.0
-## Draw scale. The pet fish is clearly bigger than Fi.
-const SIZE := 2.6
+## Draw scale on arrival in this world (set by World from WorldData). Zzz
+## grows up to +60% as it eats, then it's big enough to leave.
+var base_size := 2.6
 
 @export var wander_speed: float = 55.0
 @export var chase_speed: float = 230.0
@@ -25,7 +25,17 @@ var _facing := 1.0
 var _time := randf() * TAU
 var _chasing: Fruit
 var sleeping := false
+## When true, World is steering Zzz (the leap); normal behaviour pauses.
+var scripted := false
 var _z_timer := 0.0
+
+
+func size() -> float:
+	return base_size * (1.0 + 0.6 * GameState.growth_fraction())
+
+
+func eat_distance() -> float:
+	return 22.0 * size()
 
 
 func is_hungry() -> bool:
@@ -44,6 +54,9 @@ func _ready_for_morning() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if scripted:
+		queue_redraw()
+		return
 	if not GameState.is_day():
 		_night_process(delta)
 		return
@@ -54,7 +67,7 @@ func _process(delta: float) -> void:
 	for f in world.fruits_node.get_children():
 		var fruit := f as Fruit
 		if fruit and fruit.thrown and not fruit.is_queued_for_deletion() \
-				and position.distance_to(fruit.position) <= EAT_DISTANCE:
+				and position.distance_to(fruit.position) <= eat_distance():
 			_eat(fruit)
 	_chasing = _pick_fruit() if is_hungry() else null
 	var speed := wander_speed
@@ -65,15 +78,15 @@ func _process(delta: float) -> void:
 		_wander_timer -= delta
 		if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
 			_wander_timer = randf_range(2.0, 4.0)
-			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius
-			_target = world.clamp_to_water(world.bowl_center + offset, 75.0)
+			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius * Vector2(1.0, world.data.height_ratio)
+			_target = world.clamp_to_water(world.bowl_center + offset, 30.0 * size())
 	var to_target := _target - position
 	var step := minf(speed * delta, to_target.length())
 	if to_target.length() > 0.5:
 		position += to_target.normalized() * step
 		if absf(to_target.x) > 3.0:
 			_facing = signf(to_target.x)
-	if _chasing and position.distance_to(_chasing.position) <= EAT_DISTANCE:
+	if _chasing and position.distance_to(_chasing.position) <= eat_distance():
 		_eat(_chasing)
 	queue_redraw()
 
@@ -94,7 +107,7 @@ func _night_process(delta: float) -> void:
 		_z_timer -= delta
 		if _z_timer <= 0.0:
 			_z_timer = 1.3
-			var mouth := position + Vector2(_facing * 30.0 * SIZE, -10.0)
+			var mouth := position + Vector2(_facing * 30.0 * size(), -10.0)
 			FloatingText.spawn(world, mouth, "z", Color(1, 1, 1, 0.9), 2.2, 110.0, randi_range(24, 38))
 	queue_redraw()
 
@@ -129,7 +142,7 @@ func _eat(fruit: Fruit) -> void:
 
 func _draw() -> void:
 	var wiggle := sin(_time * (9.0 if _chasing else (1.0 if sleeping else 3.0))) * 0.25
-	var s := Vector2(_facing * SIZE, SIZE)
+	var s := Vector2(_facing * size(), size())
 	draw_set_transform(Vector2.ZERO, 0, s)
 	# Tail
 	draw_colored_polygon(PackedVector2Array([Vector2(-16, 0), Vector2(-34, -14 + wiggle * 20), Vector2(-34, 14 + wiggle * 20)]), color.darkened(0.2))

@@ -61,6 +61,15 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 12
 script = ExtResource("2")
 
+[node name="LeapButton" type="Button" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(0.6, 1, 0.75, 1)
+text = "Leap to the pond with Fi"
+
 [node name="SleepButton" type="Button" parent="Panel/Margin/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 72)

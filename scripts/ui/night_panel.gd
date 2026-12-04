@@ -10,12 +10,14 @@ const SHOW_DELAY := 2.5
 @onready var summary: Label = %Summary
 @onready var shop_box: VBoxContainer = %ShopBox
 @onready var sleep_button: Button = %SleepButton
+@onready var leap_button: Button = %LeapButton
 
 
 func _ready() -> void:
 	root_panel.visible = false
 	GameState.phase_changed.connect(_on_phase_changed)
 	sleep_button.pressed.connect(_on_sleep)
+	leap_button.pressed.connect(_on_leap)
 	if not GameState.is_day():
 		_show(0.0)
 
@@ -32,11 +34,20 @@ func _on_phase_changed(is_day: bool) -> void:
 func _show(delay: float) -> void:
 	title.text = "Night %d" % GameState.day_number
 	summary.text = "Zzz is fast asleep.\nToday you earned %d coins." % GameState.earned_today
+	leap_button.visible = GameState.can_leap()
+	if GameState.can_leap():
+		summary.text = "Zzz has grown huge!\nToday you earned %d coins." % GameState.earned_today
+		leap_button.text = "Leap to %s with Fi" % GameState.current_world().next_name
 	root_panel.modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_interval(delay)
 	tween.tween_callback(func(): root_panel.visible = true)
 	tween.tween_property(root_panel, "modulate:a", 1.0, 0.6)
+
+
+func _on_leap() -> void:
+	root_panel.visible = false
+	GameState.leap_requested.emit()
 
 
 func _on_sleep() -> void:
