@@ -61,6 +61,33 @@ func _ready() -> void:
 		_pool.append(p)
 	_water = _make_loop(preload("res://assets/audio/water_loop.wav"), -16.0)
 	_rain = _make_loop(preload("res://assets/audio/rain_loop.wav"), -60.0)
+	if OS.has_feature("web"):
+		# Browsers keep playing a hidden tab's audio; listen for the page
+		# being hidden (tab switch, phone locked, app minimised).
+		_visibility_cb = JavaScriptBridge.create_callback(_on_visibility_changed)
+		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _visibility_cb)
+
+
+## Keeps the JavaScript callback alive (it is freed if nothing holds it).
+var _visibility_cb: JavaScriptObject
+
+
+func _on_visibility_changed(_args: Array) -> void:
+	set_background(JavaScriptBridge.eval("document.hidden", true))
+
+
+## Silence everything while the game is in the background, and bring it
+## back when the player returns. Muting the Master bus covers every sound.
+func set_background(hidden: bool) -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Master"), hidden)
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			set_background(true)
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			set_background(false)
 
 
 ## Plays a sound once. pitch_jitter adds a little random pitch so repeated
