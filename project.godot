@@ -1,7 +1,6 @@
 ; Engine configuration file.
-; Scaffolded by hand for Session 1.
-; `config/features` is deliberately omitted — Godot writes it on first save to
-; match whichever 4.x is installed, avoiding a version-mismatch warning.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
 
 config_version=5
 
@@ -9,6 +8,13 @@ config_version=5
 
 config/name="Fizzarium"
 config/description="A relaxing incremental aquarium game. Plant, feed, earn, sleep, repeat."
+config/version="0.1.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+GameState="*res://scripts/autoload/game_state.gd"
 
 [display]
 
@@ -16,7 +22,11 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.93, 0.85, 0.66, 1)

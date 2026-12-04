@@ -3,6 +3,15 @@
 **Status:** Locked (v1 scope)
 **Scope target:** One escalation phase, 30–45 min playtime per session, extensible later
 
+
+## Decisions 2026-12-04 (override anything below that conflicts)
+- **Android first**, free. Landscape only so one layout serves phone and PC. Steam/PC later; monetization later, if ever.
+- **~2 hours** of play, with fun and QoL over length.
+- **Three worlds**, each a world change: baby fish in a fishbowl on the beach → fish grows, grabs the avatar and hops into a nearby pond → grows more and reaches the ocean (via rain) as the final stage. After the ocean: a short thank-you with fireworks and a happy fish picture, then endless free play.
+- **Avatar:** a cute, gender-neutral fish kid. Tap to walk, tap a plant to harvest, flick the fruit toward the fish, which swims after it. No virtual joystick.
+- **One coin.** Shop opens only at night. Night = rain and darkness, the fish hides under a background leaf and sleeps. Morning = rain stops, sun out, fish is hungry and looks for food.
+- Godot **4.7.2**, GL Compatibility renderer (runs on the widest range of phones).
+
 ## Design pillars (why this genre, why this game)
 1. Relaxing — no performance anxiety, no fail states that punish neglect
 2. Satisfying play → upgrade → repeat loop
