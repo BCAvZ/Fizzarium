@@ -12,11 +12,13 @@ JUICY, FASTER = 1.15, 0.85  # per level, see GameState.feed_coins / grow_time
 UPGRADES = [("more_spots", 30, 1.6, 5), ("faster_growth", 60, 1.8, 10),
             ("juicier_fruit", 80, 1.9, 10), ("seed_bubble_pod", 50, 1, 1),
             ("kick_boots", 90, 1, 1), ("seed_golden_coral", 150, 1, 1),
-            ("shell_basket", 220, 1, 1)]
+            ("shell_basket", 220, 1, 1), ("bubble_wand", 400, 1, 1),
+            ("bubble_speed", 300, 1.9, 8)]
+REQUIRES = {"bubble_speed": "bubble_wand"}
 SEEDS = {"kelp": (5, 1.0, 1.0), "bubble": (4, 0.5, 0.6), "coral": (15, 2.0, 3.0)}
 # name, meals_to_leave, value_mult, cost_mult, extra_spots, spot count
-WORLDS = [("bowl", 450, 1, 1, 0, 7), ("pond", 2000, 2, 3, 3, 10),
-          ("ocean", 4500, 4, 9, 5, 12)]
+WORLDS = [("bowl", 600, 1, 1, 0, 7), ("pond", 3600, 2, 3, 3, 10),
+          ("ocean", 9000, 4, 9, 5, 12)]
 
 
 def run():
@@ -35,23 +37,31 @@ def run():
             speed = FASTER ** lv["faster_growth"]
             handle = HANDLE * (0.6 if lv["kick_boots"] else 1) * (0.7 if lv["shell_basket"] else 1)
             budget = 0.0
+            wand = 0.0
             for _ in range(DAY):
                 budget += 1 / handle
+                if lv["bubble_wand"]:
+                    wand += 1 / (10 * 0.8 ** lv["bubble_speed"])
                 for p in plants:
                     tm = SEEDS[p[0]][1] * speed
                     if p[1] < 1:
                         p[1] = min(1, p[1] + 1 / (GROW * tm))
                         continue
                     p[2] += 1 / (FRUIT * tm)
-                    if p[2] >= 1 and budget >= 1:
-                        p[2], budget = 0, budget - 1
+                    if p[2] >= 1 and (budget >= 1 or wand >= 1):
+                        p[2] = 0
+                        if wand >= 1:
+                            wand -= 1
+                        else:
+                            budget -= 1
                         value = SEEDS[p[0]][2]
                         coins += round(FEED * JUICY ** lv["juicier_fruit"] * vm * value)
                         growth += value
             t += DAY + NIGHT
             while True:  # night shop: buy cheapest affordable
                 opts = [(round(c * g ** lv[n] * (cm if m > 1 else 1)), n)
-                        for n, c, g, m in UPGRADES if lv[n] < m]
+                        for n, c, g, m in UPGRADES
+                        if lv[n] < m and (n not in REQUIRES or lv[REQUIRES[n]])]
                 opts = [o for o in opts if o[0] <= coins]
                 if not opts:
                     break

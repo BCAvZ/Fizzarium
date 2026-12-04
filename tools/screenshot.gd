@@ -93,6 +93,10 @@ func _initialize() -> void:
 	gs.upgrades_changed.emit()
 	await _wait(0.2)
 	_shot("11d_shop_all")
+	# The bubble wand would harvest the fruit this test taps by hand;
+	# tools/wand_test.gd covers it instead.
+	gs.upgrade_levels.erase("bubble_wand")
+	gs.upgrade_levels.erase("bubble_speed")
 	print("levels: ", gs.upgrade_levels, " spots: ", world.plant_spot_positions().size(), " feed: ", gs.feed_coins(), " coins: ", gs.coins)
 	main.get_node("NightPanel")._on_sleep()
 	await _wait(3.0)

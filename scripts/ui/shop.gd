@@ -13,7 +13,8 @@ func _rebuild() -> void:
 	for child in get_children():
 		child.queue_free()
 	for up in GameState.upgrade_list:
-		add_child(_make_row(up))
+		if GameState.is_available(up):
+			add_child(_make_row(up))
 
 
 func _make_row(up: UpgradeData) -> Control:

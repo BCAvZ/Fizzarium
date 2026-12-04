@@ -38,6 +38,8 @@ const FLICK_MIN_DRAG := 24.0
 ## Flick speed per px of drag, and the cap.
 const FLICK_POWER := 6.0
 const FLICK_MAX_SPEED := 900.0
+## Bubble wand countdown to the next automatic delivery.
+var _bubble_timer := 0.0
 
 
 func _ready() -> void:
@@ -72,6 +74,7 @@ func _process(delta: float) -> void:
 	_dark = move_toward(_dark, dark_target, delta * 0.4)
 	darkness.color = Color.WHITE.lerp(Color(0.32, 0.38, 0.62), _dark)
 	_update_rain(delta)
+	_update_bubble_wand(delta)
 	queue_redraw()
 
 
@@ -319,10 +322,32 @@ func _try_plant(spot: int) -> void:
 	queue_redraw()
 
 
-func _harvest(plant: Plant) -> void:
+func _harvest(plant: Plant) -> Fruit:
 	var fruit := _add_fruit(Vector2.ZERO, plant.seed)
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
+	return fruit
+
+
+## Bubble wand automation: every few seconds by day, the ripe fruit nearest
+## Zzz is blown into a bubble and floats over to be eaten. The player can
+## still flick for trick-shot bonuses; the wand keeps things ticking.
+func _update_bubble_wand(delta: float) -> void:
+	if not GameState.has(&"bubble_wand") or not GameState.is_day() or fish.scripted:
+		return
+	_bubble_timer -= delta
+	if _bubble_timer > 0.0:
+		return
+	var best: Plant = null
+	for i in plants:
+		var p := plants[i]
+		if p.is_ripe() and (best == null or p.position.distance_to(fish.position) < best.position.distance_to(fish.position)):
+			best = p
+	if best == null:
+		_bubble_timer = 0.5  # nothing ripe: check again soon
+		return
+	_harvest(best).bubble()
+	_bubble_timer = GameState.bubble_interval()
 
 
 # --- Container geometry ------------------------------------------------------

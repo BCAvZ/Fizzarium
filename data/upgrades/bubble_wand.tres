@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bubble_wand"
+display_name = "Bubble wand"
+description = "By day, ripe fruit floats to Zzz in a bubble on its own."
+base_cost = 400
+cost_growth = 1.0
+max_level = 1

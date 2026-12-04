@@ -11,6 +11,8 @@ extends Resource
 ## Each level costs this much more than the last (1.6 = +60%).
 @export var cost_growth: float = 1.6
 @export var max_level: int = 5
+## Only shown in the shop once this upgrade is owned (empty = always).
+@export var requires: StringName
 
 
 func cost_at(level: int) -> int:
