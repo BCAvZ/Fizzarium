@@ -78,7 +78,11 @@ func _update_rain(delta: float) -> void:
 	for i in _rain_drops.size():
 		var d := _rain_drops[i]
 		d.y += d.z * delta
-		if d.y > size.y:
+		# Drops hitting the glass stop there; only the opening lets rain in.
+		var dx := d.x - bowl_center.x
+		var hits_glass := absf(dx) < data.bowl_radius and absf(dx) > data.opening_width * 0.5 \
+				and d.y > bowl_center.y - sqrt(data.bowl_radius ** 2 - dx * dx)
+		if d.y > size.y or hits_glass:
 			d = Vector3(randf() * size.x, randf_range(-60, 0), d.z)
 		_rain_drops[i] = d
 
@@ -175,19 +179,31 @@ func _release_flick(point: Vector2) -> void:
 		return
 	var v := _flick_velocity(point)
 	if v == Vector2.ZERO:
-		# Plain tap on a fruit: give it a little hop toward the fish so a tap
-		# still does something friendly.
-		v = (fish.position - fruit.position).normalized() * 250.0
+		if GameState.has(&"kick_boots"):
+			v = _perfect_kick(fruit)
+			avatar.hop()
+		else:
+			# Plain tap on a fruit: a little hop toward the fish, so a tap
+			# still does something friendly.
+			v = (fish.position - fruit.position).normalized() * 250.0
 	fruit.flick(v)
 	# The avatar turns to watch it go.
 	avatar.face(v.x)
 
 
-func _on_fish_ate(at: Vector2, trick_shot: bool) -> void:
-	var amount := GameState.feed_coins()
-	if trick_shot:
+## Speed that carries a fruit to Zzz. With drag k, a fruit launched at
+## speed v glides about v / k before stopping, so v = distance * k
+## (plus a little extra to make up for sinking).
+func _perfect_kick(fruit: Fruit) -> Vector2:
+	var to_fish := fish.position - fruit.position
+	return to_fish.normalized() * minf(to_fish.length() * Fruit.DRAG * 1.25, 1400.0)
+
+
+func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float) -> void:
+	var amount := maxi(1, int(round(GameState.feed_coins() * value_mult)))
+	if trick_name != "":
 		amount *= GameState.balance.trick_shot_multiplier
-		FloatingText.spawn(self, at + Vector2(-40, -40), "Trick shot!", Color("9dffb0"))
+		FloatingText.spawn(self, at + Vector2(-40, -40), trick_name, Color("9dffb0"))
 	GameState.add_coins(amount, true)
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
@@ -224,7 +240,13 @@ func _interact_with_spot(spot: int) -> void:
 	if not plants.has(spot):
 		_try_plant(spot)
 	elif plants[spot].is_ripe():
-		_harvest(plants[spot])
+		if GameState.has(&"shell_basket"):
+			# Shell basket: one tap picks every ripe fruit in the bowl.
+			for i in plants:
+				if plants[i].is_ripe():
+					_harvest(plants[i])
+		else:
+			_harvest(plants[spot])
 
 
 ## Everything about this world that should survive closing the app.
@@ -234,11 +256,11 @@ func save_state() -> Dictionary:
 	var plant_list := []
 	for i in plants:
 		var p := plants[i]
-		plant_list.append({"spot": i, "growth": p.growth, "fruit": p.fruit_progress})
+		plant_list.append({"spot": i, "growth": p.growth, "fruit": p.fruit_progress, "seed": String(p.seed.id)})
 	var fruit_list := []
 	for f in fruits_node.get_children():
 		var off: Vector2 = f.position - bowl_center
-		fruit_list.append([off.x, off.y])
+		fruit_list.append([off.x, off.y, String(f.seed.id)])
 	var fish_off := fish.position - bowl_center
 	return {
 		"plants": plant_list,
@@ -250,11 +272,11 @@ func save_state() -> Dictionary:
 
 func load_state(state: Dictionary) -> void:
 	for entry in state.get("plants", []):
-		var plant := _add_plant(int(entry["spot"]))
+		var plant := _add_plant(int(entry["spot"]), GameState.seed_by_id(entry.get("seed", "kelp_berry")))
 		plant.growth = float(entry["growth"])
 		plant.fruit_progress = float(entry["fruit"])
 	for xy in state.get("fruits", []):
-		_add_fruit(bowl_center + Vector2(xy[0], xy[1]))
+		_add_fruit(bowl_center + Vector2(xy[0], xy[1]), GameState.seed_by_id(xy[2] if xy.size() > 2 else "kelp_berry"))
 	var f: Array = state.get("fish", [])
 	if f.size() == 3:
 		fish.position = bowl_center + Vector2(f[0], f[1])
@@ -264,8 +286,9 @@ func load_state(state: Dictionary) -> void:
 	queue_redraw()
 
 
-func _add_plant(spot: int) -> Plant:
+func _add_plant(spot: int, sd: SeedData) -> Plant:
 	var plant := Plant.new()
+	plant.seed = sd
 	plant.spot_index = spot
 	plant.position = plant_spot_positions()[spot]
 	plants_node.add_child(plant)
@@ -273,8 +296,9 @@ func _add_plant(spot: int) -> Plant:
 	return plant
 
 
-func _add_fruit(at: Vector2) -> Fruit:
+func _add_fruit(at: Vector2, sd: SeedData) -> Fruit:
 	var fruit := Fruit.new()
+	fruit.seed = sd
 	fruit.world = self
 	fruit.position = at
 	fruits_node.add_child(fruit)
@@ -283,17 +307,18 @@ func _add_fruit(at: Vector2) -> Fruit:
 
 func _try_plant(spot: int) -> void:
 	var at := plant_spot_positions()[spot]
-	var cost := GameState.balance.seed_cost
+	var sd := GameState.selected_seed
+	var cost := sd.cost
 	if not GameState.spend_coins(cost):
 		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
 		return
-	_add_plant(spot)
+	_add_plant(spot, sd)
 	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
 	queue_redraw()
 
 
 func _harvest(plant: Plant) -> void:
-	var fruit := _add_fruit(Vector2.ZERO)
+	var fruit := _add_fruit(Vector2.ZERO, plant.seed)
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
 
@@ -335,6 +360,48 @@ func _floor_y() -> float:
 	return bowl_center.y + data.bowl_radius * 0.74
 
 
+# --- Geometry helpers used by fruit physics -------------------------------
+
+func water_surface_y() -> float:
+	return _water_surface_y()
+
+
+func is_in_water(p: Vector2) -> bool:
+	return p.y >= _water_surface_y() and p.y <= _floor_y() \
+			and p.distance_to(bowl_center) <= data.bowl_radius
+
+
+func is_inside_bowl(p: Vector2) -> bool:
+	return p.distance_to(bowl_center) <= data.bowl_radius
+
+
+## True where the open top of the bowl is: things pass the rim here.
+func in_opening(p: Vector2) -> bool:
+	return p.y < bowl_center.y and absf(p.x - bowl_center.x) < data.opening_width * 0.5
+
+
+## Moving from a to b passes through the glass (not the opening).
+func crosses_glass(a: Vector2, b: Vector2) -> bool:
+	if is_inside_bowl(a) == is_inside_bowl(b):
+		return false
+	return not (in_opening(a) or in_opening(b))
+
+
+## Surface normal of the glass at p, pointing toward p's side.
+func glass_normal(p: Vector2) -> Vector2:
+	var out := (p - bowl_center).normalized()
+	return -out if is_inside_bowl(p) else out
+
+
+## Height of the beach outside the bowl.
+func ground_y() -> float:
+	return bowl_center.y + data.bowl_radius * 0.6
+
+
+func _opening_half_angle() -> float:
+	return asin(clampf(data.opening_width * 0.5 / data.bowl_radius, 0.0, 1.0))
+
+
 func _water_surface_y() -> float:
 	return bowl_center.y - data.bowl_radius + 2.0 * data.bowl_radius * data.water_line
 
@@ -363,7 +430,12 @@ func _draw() -> void:
 	_draw_bed_leaf()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
 	# Glass rim and a highlight streak.
-	draw_arc(bowl_center, r, 0, TAU, 96, data.glass_color, 6, true)
+	# Glass rim with an opening at the top (rain gets in, fruit can fly out).
+	var a := _opening_half_angle()
+	draw_arc(bowl_center, r, -PI / 2 + a, 3 * PI / 2 - a, 96, data.glass_color, 6, true)
+	for side in [-1.0, 1.0]:
+		var lip := bowl_center + Vector2(cos(-PI / 2 + side * a), sin(-PI / 2 + side * a)) * r
+		draw_circle(lip, 6, data.glass_color)
 	draw_arc(bowl_center, r - 22, deg_to_rad(200), deg_to_rad(245), 24, Color(1, 1, 1, 0.5), 10, true)
 	# Empty spots show a little seed mound so it's obvious where to tap.
 	var spots := plant_spot_positions()
@@ -379,7 +451,7 @@ func _draw() -> void:
 		var surface := _water_surface_y()
 		for k in 5:
 			var t := fmod(_time * 0.9 + k * 0.37, 1.0)
-			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * data.bowl_radius * 0.7
+			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * data.opening_width * 0.45
 			draw_set_transform(Vector2(rx, surface), 0, Vector2(1, 0.3))
 			draw_arc(Vector2.ZERO, 6 + t * 26, 0, TAU, 24, Color(1, 1, 1, (1.0 - t) * 0.6 * _rain), 2.0)
 		draw_set_transform(Vector2.ZERO)

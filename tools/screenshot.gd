@@ -85,11 +85,72 @@ func _initialize() -> void:
 	gs.buy_upgrade(gs.upgrade_list[0])
 	await _wait(0.3)
 	_shot("11c_bought")
+	for up in gs.upgrade_list:
+		gs.upgrade_levels[String(up.id)] = up.max_level if up.max_level == 1 else maxi(gs.level_of(up.id), 2)
+	gs.upgrades_changed.emit()
+	await _wait(0.2)
+	_shot("11d_shop_all")
 	print("levels: ", gs.upgrade_levels, " spots: ", world.plant_spot_positions().size(), " feed: ", gs.feed_coins(), " coins: ", gs.coins)
 	main.get_node("NightPanel")._on_sleep()
 	await _wait(3.0)
 	_shot("12_morning")
 	print("day after sleep: ", gs.day_number, " zzz hungry: ", world.fish.is_hungry())
+	# Seeds: plant golden coral and bubble pod in the new spots.
+	gs.add_coins(100)
+	var spots2: PackedVector2Array = world.plant_spot_positions()
+	gs.select_seed(gs.seed_list[2])
+	_tap(spots2[2])
+	await _wait(2.5)
+	gs.select_seed(gs.seed_list[1])
+	_tap(spots2[3])
+	await _wait(2.5)
+	_shot("13_seeds")
+	Engine.time_scale = 20.0
+	await _wait(40.0)
+	Engine.time_scale = 1.0
+	gs.day_time = 0.0
+	world.fish.set_process(false)
+	world.fish.position = world.bowl_center + Vector2(200, -40)
+	_shot("14_seeds_ripe")
+	# Shell basket: one tap harvests every ripe plant.
+	for c in world.fruits_node.get_children():
+		c.queue_free()
+	await _wait(0.1)
+	_tap(spots2[3] + Vector2(0, -130))
+	await _wait(2.5)
+	print("fruits after basket harvest: ", world.fruits_node.get_child_count())
+	_shot("15_basket")
+	# Kick boots: tap a fruit, it should fly to Zzz.
+	world.fish.since_meal = -9999.0
+	world.fish.set_process(true)
+	var c0: int = gs.coins
+	var kf: Node2D = world.fruits_node.get_child(0)
+	_tap(kf.position)
+	await _wait(2.0)
+	print("kick boots coins gained: ", gs.coins - c0)
+	# Splash shot: flick a fruit straight up out of the opening, then park
+	# Zzz where it lands.
+	var sf: Node2D = world.fruits_node.get_child(0)
+	sf.position = world.bowl_center + Vector2(0, 60)
+	sf.velocity = Vector2.ZERO
+	world.fish.set_process(false)
+	world.fish.position = world.bowl_center + Vector2(220, 0)
+	await _wait(0.1)
+	_press(sf.position)
+	_move(sf.position + Vector2(0, -200))
+	_release(sf.position + Vector2(0, -200))
+	await _wait(0.35)
+	_shot("16_airborne")
+	print("fruit y in air: ", sf.position.y, " surface: ", world.water_surface_y())
+	for i in 80:
+		await _wait(0.05)
+		if sf.trick_name != "":
+			break
+	print("splash trick: ", sf.trick_name)
+	world.fish.position = sf.position
+	world.fish.set_process(true)
+	await _wait(0.3)
+	_shot("17_splash_shot")
 	quit()
 
 

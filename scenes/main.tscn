@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/world.tscn" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/night_panel.tscn" id="4"]
+[ext_resource type="Script" path="res://scripts/ui/seed_bar.gd" id="5"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1")
@@ -29,6 +30,17 @@ offset_right = 334.0
 offset_bottom = 120.0
 theme_override_font_sizes/font_size = 26
 text = "Day 1"
+
+[node name="SeedBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -84.0
+offset_right = 724.0
+offset_bottom = -20.0
+theme_override_constants/separation = 10
+script = ExtResource("5")
 
 [node name="NightPanel" parent="." instance=ExtResource("4")]
 

@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 8 of 13: the night shop.
+Step 8b: seeds, tools and the open-top bowl.
 
 ## Stack
 

@@ -19,7 +19,7 @@ func _initialize() -> void:
 		world._try_plant(3)
 		world.plants[3].growth = 1.0
 		world.plants[3].fruit_progress = 0.5
-		world._add_fruit(world.bowl_center + Vector2(40, 100))
+		world._add_fruit(world.bowl_center + Vector2(40, 100), gs.seed_list[0])
 		gs.save_game()
 		print("WROTE coins=%d plants=%s fruits=%d" % [gs.coins, world.plants.keys(), world.fruits_node.get_child_count()])
 	else:
