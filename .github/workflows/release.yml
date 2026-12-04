@@ -1,0 +1,126 @@
+# Builds a signed Android App Bundle (.aab) for Google Play.
+# Run it by hand: Actions tab > "Android release (Play)" > Run workflow.
+# Upload the .aab from the run's Artifacts to Play Console.
+#
+# Needs three repo secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_UPLOAD_KEYSTORE_B64      base64 of the upload keystore
+#   ANDROID_UPLOAD_KEYSTORE_PASSWORD its password
+#   ANDROID_UPLOAD_KEY_ALIAS         key alias inside it (e.g. "upload")
+#
+# Why an "upload" key: Play App Signing keeps the real signing key at Google.
+# We only sign uploads. If this key is ever lost, Google can reset it.
+name: Android release (Play)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # Test build on PRs that touch the release setup (throwaway key, not uploadable).
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "export_presets.cfg"
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          curl -fsSL -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK packages for Gradle build
+        # An .aab needs Godot's Gradle build, which compiles against API 36
+        # (Play requires target SDK 36 for new apps since 31 Aug 2026).
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" "platform-tools"
+
+      - name: Point Godot at the Android SDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOT
+
+      - name: Prepare upload keystore
+        env:
+          KS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          AL: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$PW" ] && [ -n "$AL" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            { echo "KS_ALIAS=$AL"; echo "KS_PASS=$PW"; } >> "$GITHUB_ENV"
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::No upload key secrets: test build with a throwaway key (NOT uploadable to Play)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/upload.keystore" -alias upload \
+              -storepass throwaway -keypass throwaway -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Throwaway"
+            { echo "KS_ALIAS=upload"; echo "KS_PASS=throwaway"; } >> "$GITHUB_ENV"
+          else
+            echo "::error::Upload key secrets missing. See the comment at the top of release.yml."
+            exit 1
+          fi
+          echo "::add-mask::$PW"
+
+      - name: Set version code
+        # Play rejects an upload whose version code isn't higher than the
+        # last one. The run number of this workflow only ever goes up.
+        run: |
+          code=$(( 100 + GITHUB_RUN_NUMBER ))
+          sed -i "s/^version\/code=.*/version\/code=$code/" export_presets.cfg
+          echo "versionCode=$code"
+
+      - name: Import project
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Export signed AAB
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/upload.keystore
+        run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_ALIAS"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
+          mkdir -p build/android
+          ~/godot/godot --headless --path . --install-android-build-template \
+            --export-release "Android Release" build/android/fizzarium.aab
+          test -f build/android/fizzarium.aab
+          ls -la build/android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fizzarium-aab-${{ github.run_number }}
+          path: build/android/fizzarium.aab
+          retention-days: 90
