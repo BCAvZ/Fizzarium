@@ -34,8 +34,11 @@ func _on_phase_changed(is_day: bool) -> void:
 func _show(delay: float) -> void:
 	title.text = "Night %d" % GameState.day_number
 	summary.text = "Zzz is fast asleep.\nToday you earned %d coins." % GameState.earned_today
-	leap_button.visible = GameState.can_leap()
-	if GameState.can_leap():
+	leap_button.visible = GameState.can_leap() or GameState.can_finish()
+	if GameState.can_finish():
+		summary.text = "Zzz is the biggest fish in the ocean!\nToday you earned %d coins." % GameState.earned_today
+		leap_button.text = "Celebrate with Zzz and Fi"
+	elif GameState.can_leap():
 		summary.text = "Zzz has grown huge!\nToday you earned %d coins." % GameState.earned_today
 		leap_button.text = "Leap to %s with Fi" % GameState.current_world().next_name
 	root_panel.modulate.a = 0.0
@@ -47,7 +50,10 @@ func _show(delay: float) -> void:
 
 func _on_leap() -> void:
 	root_panel.visible = false
-	GameState.leap_requested.emit()
+	if GameState.can_finish():
+		GameState.ending_requested.emit()
+	else:
+		GameState.leap_requested.emit()
 
 
 func _on_sleep() -> void:

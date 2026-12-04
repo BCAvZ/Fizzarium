@@ -17,6 +17,7 @@ signal seed_selected(seed: SeedData)
 signal growth_changed(fraction: float)
 ## The night panel asks the world to play the leap to the next world.
 signal leap_requested
+signal ending_requested
 
 enum Phase { DAY, NIGHT }
 
@@ -46,7 +47,10 @@ var seed_list: Array[SeedData] = [
 var worlds: Array[WorldData] = [
 	preload("res://data/worlds/world_1_fishbowl.tres"),
 	preload("res://data/worlds/world_2_pond.tres"),
+	preload("res://data/worlds/world_3_ocean.tres"),
 ]
+## True once the player has seen the ending; after that it's free play.
+var finished := false
 var world_index := 0
 ## Zzz's growth in the current world, in value-weighted meals.
 var zzz_growth := 0.0
@@ -138,6 +142,11 @@ func current_world() -> WorldData:
 ## 0..1 progress toward leaving the current world.
 func growth_fraction() -> float:
 	return clampf(zzz_growth / current_world().meals_to_leave, 0.0, 1.0)
+
+
+## Zzz is fully grown in the ocean and the ending hasn't been shown yet.
+func can_finish() -> bool:
+	return growth_fraction() >= 1.0 and world_index + 1 >= worlds.size() and not finished
 
 
 func can_leap() -> bool:
@@ -235,7 +244,7 @@ func save_game() -> void:
 		"version": SAVE_VERSION, "coins": coins, "sections": sections,
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
 		"earned_today": earned_today, "upgrades": upgrade_levels,
-		"world": world_index, "zzz_growth": zzz_growth,
+		"world": world_index, "zzz_growth": zzz_growth, "finished": finished,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -262,6 +271,7 @@ func reset_game() -> void:
 	selected_seed = seed_list[0]
 	world_index = 0
 	zzz_growth = 0.0
+	finished = false
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -281,6 +291,7 @@ func _load_game() -> void:
 	upgrade_levels = parsed.get("upgrades", {})
 	world_index = int(parsed.get("world", 0))
 	zzz_growth = float(parsed.get("zzz_growth", 0.0))
+	finished = bool(parsed.get("finished", false))
 	day_number = int(parsed.get("day", 1))
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY

@@ -446,7 +446,9 @@ func _draw() -> void:
 	if GameState.is_day():
 		# Rises from just above the horizon, peaks near the top of the screen.
 		var low := minf(horizon - 50.0, 230.0)
-		var sun := Vector2(lerpf(size.x * 0.06, size.x * 0.94, p), low - sin(p * PI) * (low - 70.0))
+		# With a high horizon, start further right so the sun clears the HUD.
+		var x0 := 0.06 if low > 200.0 else 0.3
+		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * (low - 70.0))
 		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
 		draw_circle(sun, 44, Color("ffe27a"))
 	else:
