@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 4 of 13: the fish, flick-to-feed and coins. First playable loop.
+Step 5 of 13: debug panel for fast playtests.
 
 ## Stack
 

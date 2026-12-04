@@ -16,7 +16,7 @@ func _initialize() -> void:
 	await _wait(0.5)
 	_shot("1_start")
 	var spots: PackedVector2Array = world.plant_spot_positions()
-	world.fish.position = world.bowl_center + Vector2(250, -60)  # park the fish far right
+	world.fish.position = world.bowl_center + Vector2(200, -40)  # park the fish far right
 	world.fish.since_meal = -9999.0  # full: only a direct hit gets eaten
 	world.fish.set_process(false)  # hold still so the aim is predictable
 	_tap(spots[0])           # plant a seed

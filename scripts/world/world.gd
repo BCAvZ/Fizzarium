@@ -38,6 +38,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
+	avatar.world = self
 	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
 	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
@@ -82,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Stand beside the plant (on the side Fi comes from), then act.
 		var spot_x := plant_spot_positions()[spot].x
 		var side := -1.0 if avatar.position.x < spot_x else 1.0
-		target = floor_point(spot_x + side * 26.0)
+		target = floor_point(spot_x + side * 20.0)
 		_on_arrival = _interact_with_spot.bind(spot)
 	else:
 		# Fi walks on the floor, so only the tap's x matters.
