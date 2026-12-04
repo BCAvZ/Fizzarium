@@ -7,6 +7,8 @@ extends Node2D
 ## The node's origin is at Fi's feet, so `position` is a point on the floor.
 
 signal arrived
+## Fi touched down after a jump-kick (World puffs some sand).
+signal landed
 
 ## Fi is Kenney's yellow helmet buddy (New Platformer Pack, CC0).
 const FRAMES := {
@@ -34,6 +36,10 @@ var _time := 0.0
 var _hop := 0.0  # current hop height, animated by hop()
 ## True during a jump-kick: legs swing into a kick pose.
 var _kicking := false
+## Kick animation: a crouch before the leap (squash), a forward flip in the
+## air (spin) and a squash on landing.
+var _squash := 1.0
+var _spin := 0.0
 var _idle_timer := randf_range(IDLE_WANDER_MIN, IDLE_WANDER_MAX)
 var _wandering := false
 
@@ -71,10 +77,25 @@ func hop() -> void:
 ## kick itself), then drops back down with a little squash on landing.
 func jump_kick(height: float, on_peak: Callable) -> void:
 	_kicking = true
+	_spin = 0.0
 	var tween := create_tween()
-	tween.tween_property(self, "_hop", height, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	# Wind-up: crouch.
+	tween.tween_property(self, "_squash", 0.7, 0.08).set_ease(Tween.EASE_OUT)
+	# Launch: stretch tall and fly up, starting the flip.
+	tween.tween_property(self, "_squash", 1.15, 0.06)
+	tween.parallel().tween_property(self, "_hop", height, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(self, "_spin", -_facing * PI, 0.22)
 	tween.tween_callback(on_peak)
+	# Finish the flip on the way down.
 	tween.tween_property(self, "_hop", 0.0, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(self, "_spin", -_facing * TAU, 0.3)
+	tween.parallel().tween_property(self, "_squash", 1.0, 0.3)
+	tween.tween_callback(func():
+		_spin = 0.0
+		landed.emit())
+	# Landing squash and recover.
+	tween.tween_property(self, "_squash", 0.75, 0.05)
+	tween.tween_property(self, "_squash", 1.0, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(func(): _kicking = false)
 
 
@@ -115,6 +136,13 @@ func _draw() -> void:
 		var breath := sin(_time * 2.5) * 0.02
 		squash = Vector2(1.0 - breath, 1.0 + breath)
 	var k := size * FRAME_SCALE
+	squash *= Vector2(1.0 / sqrt(_squash), _squash)  # squash keeps volume: wider when shorter
+	if _spin != 0.0:
+		# Flip around Fi's middle, not the feet.
+		var mid := frame.get_height() * k * 0.5
+		draw_set_transform(Vector2(0, -_hop - mid), _spin, Vector2(_facing * k, k) * squash)
+		draw_texture(frame, Vector2(-frame.get_width() / 2.0, -frame.get_height() / 2.0))
+		return
 	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing * k, k) * squash)
 	# Frames are 256 px with the feet on the bottom edge, so (−128, −256)
 	# puts Fi's feet on the node's origin, which sits on the floor.
