@@ -17,7 +17,8 @@ func _initialize() -> void:
 	_shot("1_start")
 	var spots: PackedVector2Array = world.plant_spot_positions()
 	world.fish.position = world.bowl_center + Vector2(250, -60)  # park the fish far right
-	world.fish.since_meal = -9999.0  # not hungry yet, so it won't eat before the flick
+	world.fish.since_meal = -9999.0  # full: only a direct hit gets eaten
+	world.fish.set_process(false)  # hold still so the aim is predictable
 	_tap(spots[0])           # plant a seed
 	await _wait(2.0)
 	_tap(spots[2])           # plant another
@@ -33,15 +34,34 @@ func _initialize() -> void:
 	var fruit: Node2D = world.fruits_node.get_child(0)
 	var fish_pos: Vector2 = world.fish.position
 	_press(fruit.position)
-	_move(fruit.position + (fish_pos - fruit.position).normalized() * 90.0)
+	_move(fruit.position + (fish_pos - fruit.position).normalized() * 160.0)
 	await _wait(0.1)
 	_shot("5_aiming")
-	_release(fruit.position + (fish_pos - fruit.position).normalized() * 90.0)
-	world.fish.since_meal = 999.0  # hungry now
+	_release(fruit.position + (fish_pos - fruit.position).normalized() * 160.0)
+	await _wait(0.01)
+	world.fish.set_process(true)
 	await _wait(0.6)
 	_shot("6_flicked")
 	await _wait(3.0)
-	_shot("7_eaten")
+	_shot("7_eaten_not_hungry")
+	print("coins after direct hit (fish full): ", root.get_node("GameState").coins)
+	# Trick shot: harvest plant 2, flick it hard at the left glass, then
+	# move the fish onto the fruit once it has bounced.
+	_tap(spots[2] + Vector2(0, -130))
+	await _wait(2.5)
+	var f2: Node2D = world.fruits_node.get_child(0)
+	_press(f2.position)
+	_move(f2.position + Vector2(-150, -20))
+	_release(f2.position + Vector2(-150, -20))
+	for i in 60:
+		await _wait(0.05)
+		if f2.trick_shot:
+			break
+	print("trick_shot flagged: ", f2.trick_shot)
+	_shot("8_bounced")
+	world.fish.position = f2.position
+	await _wait(0.3)
+	_shot("9_trick_shot")
 	print("coins at end: ", root.get_node("GameState").coins)
 	quit()
 

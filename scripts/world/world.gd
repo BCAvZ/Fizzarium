@@ -38,7 +38,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
-	avatar.position = bowl_center + Vector2(0, data.bowl_radius * 0.45)
+	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
 	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
 	fish.ate.connect(_on_fish_ate)
@@ -52,6 +52,8 @@ func _layout() -> void:
 	var spots := plant_spot_positions()
 	for i in plants:
 		plants[i].position = spots[i]
+	if is_instance_valid(avatar):
+		avatar.position = floor_point(avatar.position.x)
 	queue_redraw()
 
 
@@ -77,13 +79,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	var spot := _spot_at(point)
 	var target: Vector2
 	if spot >= 0:
-		# Swim to just above the spot, then act when we get there.
-		target = clamp_to_water(plant_spot_positions()[spot] + Vector2(0, -60))
+		# Stand beside the plant (on the side Fi comes from), then act.
+		var spot_x := plant_spot_positions()[spot].x
+		var side := -1.0 if avatar.position.x < spot_x else 1.0
+		target = floor_point(spot_x + side * 26.0)
 		_on_arrival = _interact_with_spot.bind(spot)
 	else:
-		target = clamp_to_water(point)
+		# Fi walks on the floor, so only the tap's x matters.
+		target = floor_point(point.x)
 		_on_arrival = Callable()
-	avatar.swim_to(target)
+	avatar.walk_to(target)
 	_show_tap_marker(target)
 
 
@@ -131,8 +136,11 @@ func _release_flick(point: Vector2) -> void:
 	avatar.face(v.x)
 
 
-func _on_fish_ate(at: Vector2) -> void:
+func _on_fish_ate(at: Vector2, trick_shot: bool) -> void:
 	var amount := GameState.balance.coins_per_feed
+	if trick_shot:
+		amount *= GameState.balance.trick_shot_multiplier
+		FloatingText.spawn(self, at + Vector2(-40, -40), "Trick shot!", Color("9dffb0"))
 	GameState.add_coins(amount)
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
@@ -156,7 +164,16 @@ func _spot_at(point: Vector2) -> int:
 	return -1
 
 
+## The point on the bowl floor at x, kept away from the glass.
+func floor_point(x: float) -> Vector2:
+	var y := _floor_y()
+	var half := sqrt(maxf(data.bowl_radius ** 2 - (y - bowl_center.y) ** 2, 0.0)) - 30.0
+	return Vector2(clampf(x, bowl_center.x - half, bowl_center.x + half), y)
+
+
 func _interact_with_spot(spot: int) -> void:
+	avatar.face(plant_spot_positions()[spot].x - avatar.position.x)
+	avatar.hop()
 	if not plants.has(spot):
 		_try_plant(spot)
 	elif plants[spot].is_ripe():
