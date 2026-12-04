@@ -68,6 +68,18 @@ func _initialize() -> void:
 	await _wait(0.3)
 	_shot("9_trick_shot")
 	print("coins at end: ", root.get_node("GameState").coins)
+	# Day/night: jump to late afternoon, watch dusk, night, then morning.
+	gs.day_time = gs.balance.day_length_sec * 0.86
+	await _wait(2.0)
+	_shot("10_dusk_rain")
+	await _wait(gs.balance.day_length_sec * 0.14 + 1.0)
+	print("is_day after sunset: ", gs.is_day())
+	await _wait(6.0)
+	_shot("11_night")
+	main.get_node("NightPanel")._on_sleep()
+	await _wait(3.0)
+	_shot("12_morning")
+	print("day after sleep: ", gs.day_number, " zzz hungry: ", world.fish.is_hungry())
 	quit()
 
 

@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 6 of 13: save and load.
+Step 7 of 13: day and night.
 
 ## Stack
 
