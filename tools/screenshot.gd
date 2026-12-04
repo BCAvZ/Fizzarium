@@ -14,6 +14,7 @@ func _initialize() -> void:
 	var gs := root.get_node("GameState")
 	DirAccess.remove_absolute(gs.SAVE_PATH)
 	gs.loaded_sections = {}
+	gs.upgrade_levels = {}
 	gs.coins = gs.balance.starting_coins
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -26,7 +27,7 @@ func _initialize() -> void:
 	world.fish.set_process(false)  # hold still so the aim is predictable
 	_tap(spots[0])           # plant a seed
 	await _wait(2.0)
-	_tap(spots[2])           # plant another
+	_tap(spots[1])           # plant another
 	await _wait(2.0)
 	_shot("2_planted")
 	Engine.time_scale = 20.0  # fast-forward ~50 s of growing
@@ -52,7 +53,7 @@ func _initialize() -> void:
 	print("coins after direct hit (fish full): ", root.get_node("GameState").coins)
 	# Trick shot: harvest plant 2, flick it hard at the left glass, then
 	# move the fish onto the fruit once it has bounced.
-	_tap(spots[2] + Vector2(0, -130))
+	_tap(spots[1] + Vector2(0, -130))
 	await _wait(2.5)
 	var f2: Node2D = world.fruits_node.get_child(0)
 	_press(f2.position)
@@ -76,6 +77,15 @@ func _initialize() -> void:
 	print("is_day after sunset: ", gs.is_day())
 	await _wait(6.0)
 	_shot("11_night")
+	gs.add_coins(200)
+	await _wait(0.2)
+	_shot("11b_shop_rich")
+	for up in gs.upgrade_list:
+		gs.buy_upgrade(up)
+	gs.buy_upgrade(gs.upgrade_list[0])
+	await _wait(0.3)
+	_shot("11c_bought")
+	print("levels: ", gs.upgrade_levels, " spots: ", world.plant_spot_positions().size(), " feed: ", gs.feed_coins(), " coins: ", gs.coins)
 	main.get_node("NightPanel")._on_sleep()
 	await _wait(3.0)
 	_shot("12_morning")

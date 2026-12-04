@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 7 of 13: day and night.
+Step 8 of 13: the night shop.
 
 ## Stack
 

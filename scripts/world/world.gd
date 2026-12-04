@@ -9,7 +9,7 @@ extends Node2D
 
 ## How close (px, horizontally) a tap must be to a plant spot to count.
 ## Generous on purpose: fingers are fat.
-const SPOT_TAP_RADIUS := 40.0
+const SPOT_TAP_RADIUS := 26.0
 
 @onready var avatar: Avatar = $Avatar
 @onready var tap_marker: Node2D = $TapMarker
@@ -49,6 +49,7 @@ func _ready() -> void:
 	fish.world = self
 	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
 	fish.ate.connect(_on_fish_ate)
+	GameState.upgrades_changed.connect(queue_redraw)
 	add_to_group("persist")
 	if GameState.loaded_sections.has(String(name)):
 		load_state(GameState.loaded_sections[String(name)])
@@ -183,7 +184,7 @@ func _release_flick(point: Vector2) -> void:
 
 
 func _on_fish_ate(at: Vector2, trick_shot: bool) -> void:
-	var amount := GameState.balance.coins_per_feed
+	var amount := GameState.feed_coins()
 	if trick_shot:
 		amount *= GameState.balance.trick_shot_multiplier
 		FloatingText.spawn(self, at + Vector2(-40, -40), "Trick shot!", Color("9dffb0"))
@@ -316,12 +317,16 @@ func clamp_to_water(point: Vector2, margin := -1.0) -> Vector2:
 	return bowl_center + offset
 
 
-## Positions of the plant spots on the bowl floor (used from step 3).
+## Positions of the unlocked plant spots on the bowl floor. Spots unlock in
+## data.spot_unlock_order (middle first), so buying "More plant spots" never
+## moves a plant that's already in the ground.
 func plant_spot_positions() -> PackedVector2Array:
 	var spots := PackedVector2Array()
 	var floor_y := bowl_center.y + data.bowl_radius * 0.78
 	var half := sqrt(data.bowl_radius ** 2 - (floor_y - bowl_center.y) ** 2)
-	for f in data.plant_spots:
+	var count := mini(GameState.plant_slot_count(), data.plant_spots.size())
+	for i in count:
+		var f := data.plant_spots[data.spot_unlock_order[i]]
 		spots.append(Vector2(bowl_center.x - half + 2.0 * half * f, floor_y))
 	return spots
 

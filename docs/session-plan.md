@@ -12,7 +12,8 @@
 | 5 | Debug panel: game speed ×1/×5/×20, coin cheat | a full day can be tested in seconds |
 | 6 | Save/load (JSON in `user://`) | closing the app keeps progress |
 | 7 | Day/night: sun → rain + dark, fish sleeps under a leaf, shop opens | a full day cycle plays out |
-| 8 | Shop + upgrades (spend coins at night) | first purchase lands in day 1 |
+| 8 | Shop + upgrades (spend coins at night). Start with 2 plant spots; no second fish | first purchase lands in day 1 |
+| 8b | Seed types and tools (Bart's idea): e.g. fast cheap seeds vs slow rich ones, a tool that helps Fi | more choices at the shop |
 | 9 | Fish growth + world change to the pond (fish grabs avatar, hops out) | world 2 reachable |
 | 10 | World 3, the ocean; thank-you screen with fireworks, then endless free play | game can be finished |
 | 11 | Automation (auto-harvest, auto-feed) for late-game QoL | pond runs itself late game |

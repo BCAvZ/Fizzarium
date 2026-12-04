@@ -12,16 +12,25 @@ extends Node
 signal coins_changed(new_total: int)
 ## Emitted when day turns to night (is_day = false) and back.
 signal phase_changed(is_day: bool)
+signal upgrades_changed
 
 enum Phase { DAY, NIGHT }
 
 const BALANCE_PATH := "res://data/balance.tres"
 const SAVE_PATH := "user://save.json"
 ## Bump when the save layout changes, so old saves can be migrated.
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const AUTOSAVE_SEC := 10.0
 
 var balance: Balance = preload(BALANCE_PATH)
+## All shop upgrades, in shop order.
+var upgrade_list: Array[UpgradeData] = [
+	preload("res://data/upgrades/more_spots.tres"),
+	preload("res://data/upgrades/faster_growth.tres"),
+	preload("res://data/upgrades/juicier_fruit.tres"),
+]
+## upgrade id -> level bought
+var upgrade_levels: Dictionary = {}
 var coins: int = 0
 var phase := Phase.DAY
 var day_number := 1
@@ -82,6 +91,40 @@ func start_next_day() -> void:
 	save_game()
 
 
+func level_of(id: StringName) -> int:
+	return int(upgrade_levels.get(String(id), 0))
+
+
+## Buys the next level if affordable. Returns true on success.
+func buy_upgrade(up: UpgradeData) -> bool:
+	var level := level_of(up.id)
+	if level >= up.max_level or not spend_coins(up.cost_at(level)):
+		return false
+	upgrade_levels[String(up.id)] = level + 1
+	upgrades_changed.emit()
+	save_game()
+	return true
+
+
+# --- Effective values: balance numbers with upgrades applied. Gameplay
+# --- reads these, never the raw balance, so upgrades apply everywhere.
+
+func plant_slot_count() -> int:
+	return balance.starting_plant_slots + level_of(&"more_spots")
+
+
+func grow_time() -> float:
+	return balance.plant_grow_time_sec * pow(0.85, level_of(&"faster_growth"))
+
+
+func fruit_time() -> float:
+	return balance.fruit_regrow_time_sec * pow(0.85, level_of(&"faster_growth"))
+
+
+func feed_coins() -> int:
+	return int(round(balance.coins_per_feed * pow(1.25, level_of(&"juicier_fruit"))))
+
+
 func add_coins(amount: int, earned := false) -> void:
 	coins += amount
 	if earned:
@@ -105,7 +148,7 @@ func save_game() -> void:
 	var data := {
 		"version": SAVE_VERSION, "coins": coins, "sections": sections,
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
-		"earned_today": earned_today,
+		"earned_today": earned_today, "upgrades": upgrade_levels,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -128,6 +171,7 @@ func reset_game() -> void:
 	day_time = 0.0
 	earned_today = 0
 	phase = Phase.DAY
+	upgrade_levels = {}
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -139,7 +183,12 @@ func _load_game() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_warning("Save file unreadable, starting fresh")
 		return
+	if int(parsed.get("version", 0)) < 2:
+		# Pre-shop saves used a different plant spot layout: start fresh.
+		push_warning("Old save version, starting fresh")
+		return
 	coins = int(parsed.get("coins", coins))
+	upgrade_levels = parsed.get("upgrades", {})
 	day_number = int(parsed.get("day", 1))
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
