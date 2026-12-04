@@ -49,6 +49,7 @@ func _show(delay: float) -> void:
 
 
 func _on_leap() -> void:
+	Sfx.play(&"click", 0.0)
 	root_panel.visible = false
 	if GameState.can_finish():
 		GameState.ending_requested.emit()
@@ -57,4 +58,5 @@ func _on_leap() -> void:
 
 
 func _on_sleep() -> void:
+	Sfx.play(&"click", 0.0)
 	GameState.start_next_day()

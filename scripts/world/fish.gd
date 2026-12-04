@@ -7,6 +7,13 @@ extends Node2D
 signal ate(at: Vector2, trick_name: String, value_mult: float)
 
 const NOTICE_RADIUS := 200.0
+## Kenney Fish Pack sprite (CC0). Drawn at SPRITE_SCALE so it matches the
+## old placeholder's size; EYE and MOUTH are in sprite pixels from its centre.
+const TEXTURE := preload("res://assets/sprites/zzz.png")
+const SPRITE_SCALE := 0.55
+const EYE := Vector2(37.5, -0.6)
+const MOUTH := Vector2(52, 12)
+const BODY_COLOR := Color(0.216, 0.647, 0.933)
 const NOTICE_RADIUS_MOVING := 420.0
 ## Draw scale on arrival in this world (set by World from WorldData). Zzz
 ## grows up to +60% as it eats, then it's big enough to leave.
@@ -131,6 +138,7 @@ func _eat(fruit: Fruit) -> void:
 	var trick := fruit.trick_name
 	var value := fruit.seed.value_mult
 	fruit.queue_free()
+	world.burst_bubbles(fruit.position, 6)
 	since_meal = 0.0
 	_chasing = null
 	ate.emit(position, trick, value)
@@ -141,21 +149,18 @@ func _eat(fruit: Fruit) -> void:
 
 
 func _draw() -> void:
-	var wiggle := sin(_time * (9.0 if _chasing else (1.0 if sleeping else 3.0))) * 0.25
-	var s := Vector2(_facing * size(), size())
-	draw_set_transform(Vector2.ZERO, 0, s)
-	# Tail
-	draw_colored_polygon(PackedVector2Array([Vector2(-16, 0), Vector2(-34, -14 + wiggle * 20), Vector2(-34, 14 + wiggle * 20)]), color.darkened(0.2))
-	# Body: an ellipse via scaled circle
-	draw_set_transform(Vector2.ZERO, 0, s * Vector2(1.25, 0.9))
-	draw_circle(Vector2.ZERO, 20, color)
-	draw_set_transform(Vector2.ZERO, 0, s)
+	# A gentle skew back and forth reads as swimming without any animation
+	# frames: faster when chasing, barely at all when asleep.
+	var wiggle := sin(_time * (9.0 if _chasing else (1.0 if sleeping else 3.0))) * 0.12
+	var s := Vector2(_facing * size(), size()) * SPRITE_SCALE
+	draw_set_transform_matrix(Transform2D(0.0, s, wiggle, Vector2.ZERO))
+	draw_texture(TEXTURE, -TEXTURE.get_size() / 2.0)
+	var ink := Color("1f4f73")
 	if sleeping:
-		# Closed eye: a little downward arc.
-		draw_arc(Vector2(12, -4), 5, deg_to_rad(20), deg_to_rad(160), 8, Color("2b2b3a"), 1.5, true)
+		# Paint over the open eye, then draw a closed one.
+		draw_circle(EYE, 5.0, BODY_COLOR)
+		draw_arc(EYE, 6.0, deg_to_rad(20), deg_to_rad(160), 8, ink, 3.0, true)
 		return
-	draw_circle(Vector2(12, -4), 6, Color.WHITE)
-	draw_circle(Vector2(13, -4), 3.5, Color("2b2b3a"))
 	if is_hungry():
 		# Mouth open = hungry, the only "tutorial" the player needs.
-		draw_circle(Vector2(23, 4), 4, Color("2b2b3a"))
+		draw_circle(MOUTH, 6.0, ink)

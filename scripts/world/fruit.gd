@@ -29,6 +29,7 @@ var trick_shot: bool:
 ## (so it is always eaten on contact) but never as a trick shot.
 var bubbled := false
 const BUBBLE_SPEED := 150.0
+const BUBBLE_RING := preload("res://assets/sprites/bubble_ring.png")
 ## True once it has fallen outside the bowl and is fading away.
 var _lost := false
 ## Set by World so the fruit knows the water's shape.
@@ -91,6 +92,8 @@ func _process(delta: float) -> void:
 		if world.is_in_water(next):
 			# Splashing back down: water soaks up most of the speed.
 			velocity *= 0.35
+			world.burst_bubbles(next, 5)
+			Sfx.play(&"bubble", 0.15)
 			if thrown:
 				trick_name = "Splash shot!"
 		elif world.crosses_glass(position, next):
@@ -137,6 +140,6 @@ func _draw() -> void:
 	draw_circle(Vector2(wobble - r * 0.3, -r * 0.3), r * 0.3, Color(1, 1, 1, 0.6))
 	draw_line(Vector2(wobble, -r + 1), Vector2(wobble + 3, -r - 5), seed.leaf_color, 3)
 	if bubbled:
-		draw_circle(Vector2.ZERO, r + 10, Color(0.8, 0.95, 1.0, 0.18))
-		draw_arc(Vector2.ZERO, r + 10, 0, TAU, 32, Color(0.9, 1.0, 1.0, 0.7), 2.0)
-		draw_circle(Vector2(-(r + 3) * 0.5, -(r + 3) * 0.6), 3.0, Color(1, 1, 1, 0.8))
+		draw_circle(Vector2.ZERO, r + 10, Color(0.8, 0.95, 1.0, 0.15))
+		var ring := (r + 12) * 2.0
+		draw_texture_rect(BUBBLE_RING, Rect2(-ring / 2.0, -ring / 2.0, ring, ring), false, Color(1, 1, 1, 0.75))

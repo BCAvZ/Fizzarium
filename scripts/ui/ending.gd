@@ -44,6 +44,7 @@ func _process(delta: float) -> void:
 		_burst_timer = randf_range(0.35, 0.8)
 		var at := Vector2(randf_range(0.15, 0.85) * size.x, randf_range(0.1, 0.4) * size.y)
 		var col: Color = COLORS.pick_random()
+		Sfx.play(&"firework", 0.25, randf_range(-6.0, 0.0))
 		for i in 40:
 			var v := Vector2.from_angle(TAU * i / 40.0) * randf_range(120.0, 260.0)
 			_sparks.append([at, v, 1.4, col])
@@ -68,18 +69,16 @@ func _draw_canvas() -> void:
 	var bob := sin(_time * 2.0) * 6.0
 	var s := 5.0
 	var ink := Color("2b2b3a")
-	canvas.draw_set_transform(center + Vector2(0, bob), 0, Vector2(s, s))
-	canvas.draw_colored_polygon(PackedVector2Array([Vector2(-16, 0), Vector2(-34, -14), Vector2(-34, 14)]), Color("5aa9ff").darkened(0.2))
-	canvas.draw_set_transform(center + Vector2(0, bob), 0, Vector2(s * 1.25, s * 0.9))
-	canvas.draw_circle(Vector2.ZERO, 20, Color("5aa9ff"))
-	canvas.draw_set_transform(center + Vector2(0, bob), 0, Vector2(s, s))
-	canvas.draw_arc(Vector2(12, -5), 5, deg_to_rad(200), deg_to_rad(340), 8, ink, 1.5, true)  # happy closed eye
-	canvas.draw_arc(Vector2(14, 4), 7, deg_to_rad(10), deg_to_rad(120), 10, ink, 1.5, true)   # big smile
-	canvas.draw_circle(Vector2(6, 6), 3, Color(1, 0.6, 0.6, 0.6))
-	# Fi on top
-	var fi := Vector2(-2, -24)
-	canvas.draw_circle(fi, 4, Color("ff9f6b"))
-	canvas.draw_circle(fi + Vector2(1.5, -1), 1.1, Color.WHITE)
-	canvas.draw_line(fi + Vector2(-1, 3.5), fi + Vector2(-2, 7), ink, 0.8)
-	canvas.draw_line(fi + Vector2(1, 3.5), fi + Vector2(2, 7), ink, 0.8)
+	# Zzz: the same Kenney sprite as in game, with a happy closed eye and grin.
+	var zs := s * Fish.SPRITE_SCALE
+	canvas.draw_set_transform(center + Vector2(0, bob), 0, Vector2(zs, zs))
+	canvas.draw_texture(Fish.TEXTURE, -Fish.TEXTURE.get_size() / 2.0)
+	canvas.draw_circle(Fish.EYE, 5.0, Fish.BODY_COLOR)
+	canvas.draw_arc(Fish.EYE + Vector2(0, 3), 6.0, deg_to_rad(200), deg_to_rad(340), 8, ink, 3.0, true)
+	canvas.draw_arc(Fish.MOUTH + Vector2(-8, -6), 12.0, deg_to_rad(10), deg_to_rad(120), 10, ink, 3.0, true)
+	canvas.draw_circle(Fish.EYE + Vector2(-10, 14), 6.0, Color(1, 0.6, 0.6, 0.6))
+	# Tiny Fi riding on top.
+	var fi_scale := s * 0.12
+	canvas.draw_set_transform(center + Vector2(-6 * s, -19 * s + bob), 0, Vector2(fi_scale, fi_scale))
+	canvas.draw_texture(Avatar.BODY, -Avatar.BODY.get_size() / 2.0)
 	canvas.draw_set_transform(Vector2.ZERO)
