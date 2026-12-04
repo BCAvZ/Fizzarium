@@ -1,12 +1,17 @@
-[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bubble_ring.png" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = &"bubble_wand"
 display_name = "Bubble wand"
-description = "By day, ripe fruit floats to Zzz in a bubble on its own."
+description = "By day, ripe fruit floats to the fish in a bubble on its own."
 base_cost = 400
 cost_growth = 1.0
 max_level = 1
+requires = &"shell_basket"
+branch = &"tools"
+tier = 2
+icon = ExtResource("2")

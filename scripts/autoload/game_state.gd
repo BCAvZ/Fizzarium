@@ -40,6 +40,10 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/shell_basket.tres"),
 	preload("res://data/upgrades/bubble_wand.tres"),
 	preload("res://data/upgrades/bubble_speed.tres"),
+	preload("res://data/upgrades/trick_shells.tres"),
+	preload("res://data/upgrades/trick_ring.tres"),
+	preload("res://data/upgrades/trick_star.tres"),
+	preload("res://data/upgrades/trick_showman.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),
@@ -199,7 +203,7 @@ func day_length() -> float:
 	return balance.day_length_sec + 5.0 * level_of(&"longer_days")
 
 
-## Whether the shop should list this upgrade yet.
+## Whether this upgrade can be bought yet (its prerequisite is owned).
 func is_available(up: UpgradeData) -> bool:
 	return up.requires == &"" or has(up.requires)
 

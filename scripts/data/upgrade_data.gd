@@ -11,8 +11,15 @@ extends Resource
 ## Each level costs this much more than the last (1.6 = +60%).
 @export var cost_growth: float = 1.6
 @export var max_level: int = 5
-## Only shown in the shop once this upgrade is owned (empty = always).
+## Can only be bought once this upgrade is owned (empty = always).
+## In the skill tree it draws the line between the two.
 @export var requires: StringName
+## Skill tree placement: which column (sun, garden, tools, tricks) and how
+## far down it (0 = top).
+@export var branch: StringName = &"garden"
+@export var tier: int = 0
+## White silhouette, tinted by the tree (Kenney icon packs, CC0).
+@export var icon: Texture2D
 
 
 func cost_at(level: int) -> int:

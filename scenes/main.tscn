@@ -39,7 +39,7 @@ offset_top = 120.0
 offset_right = 334.0
 offset_bottom = 150.0
 theme_override_font_sizes/font_size = 20
-text = "Zzz growth"
+text = "Fish growth"
 
 [node name="GrowthBar" type="ProgressBar" parent="HUD"]
 unique_name_in_owner = true

@@ -4,16 +4,21 @@ extends Node2D
 ## eats it for coins. Flicked (moving) fruit is noticed from further away,
 ## which is what makes flicking toward the fish worth doing.
 
-signal ate(at: Vector2, trick_name: String, value_mult: float, bubbled: bool)
+signal ate(at: Vector2, trick_name: String, trick_count: int, value_mult: float, bubbled: bool)
 
 const NOTICE_RADIUS := 360.0
-## Kenney Fish Pack sprite (CC0). Drawn at SPRITE_SCALE so it matches the
+## Kenney Fish Pack sprite (CC0, recoloured goldfish orange so it stands out
+## against blue water). Drawn at SPRITE_SCALE so it matches the
 ## old placeholder's size; EYE and MOUTH are in sprite pixels from its centre.
 const TEXTURE := preload("res://assets/sprites/zzz.png")
 const SPRITE_SCALE := 0.55
 const EYE := Vector2(37.5, -0.6)
 const MOUTH := Vector2(52, 12)
-const BODY_COLOR := Color(0.216, 0.647, 0.933)
+const BODY_COLOR := Color8(255, 168, 49)
+const INK := Color8(124, 86, 28)
+## The tail is drawn as its own slice that swings around this joint (sprite
+## pixels from the centre); the rest of the body stays put.
+const TAIL_JOINT := -24.0
 const NOTICE_RADIUS_MOVING := 560.0
 ## Draw scale on arrival in this world (set by World from WorldData). Zzz
 ## grows up to +60% as it eats, then it's big enough to leave.
@@ -100,7 +105,7 @@ func _process(delta: float) -> void:
 			# Bart's rule: a trick only counts if the fruit flies right into
 			# the mouth. Bumping Zzz's body makes it a plain meal.
 			if mouth_position().distance_to(fruit.position) > eat_distance() * 0.6:
-				fruit.trick_name = ""
+				fruit.clear_tricks()
 			_eat(fruit)
 	if _hunt_process(delta):
 		queue_redraw()
@@ -157,7 +162,7 @@ func _hunt_process(delta: float) -> bool:
 			for f in world.fruits_node.get_children():
 				var fruit := f as Fruit
 				if fruit and not fruit.is_queued_for_deletion() and can_reach(fruit.position):
-					fruit.trick_name = ""  # Zzz went and got it: plain meal
+					fruit.clear_tricks()  # Zzz went and got it: plain meal
 					_eat(fruit)
 					_end_hunt(REST_TIME)
 					return true
@@ -234,13 +239,14 @@ func _pick_fruit() -> Fruit:
 
 func _eat(fruit: Fruit) -> void:
 	var trick := fruit.trick_name
+	var count := fruit.trick_count
 	var value := fruit.seed.value_mult
 	var bubbled := fruit.bubbled
 	fruit.queue_free()
 	world.burst_bubbles(fruit.position, 6)
 	since_meal = 0.0
 	_chasing = null
-	ate.emit(position, trick, value, bubbled)
+	ate.emit(position, trick, count, value, bubbled)
 	# Chomp: quick squash.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.3, 0.75), 0.07)
@@ -261,9 +267,10 @@ func _draw() -> void:
 		wiggle_speed = 1.0
 	var wiggle := sin(_time * wiggle_speed) * (0.2 if hunt == Hunt.AIM else 0.12)
 	var s := Vector2(_facing * size(), size()) * SPRITE_SCALE
-	draw_set_transform_matrix(Transform2D(0.0, s, wiggle, Vector2.ZERO))
-	draw_texture(TEXTURE, -TEXTURE.get_size() / 2.0)
-	var ink := Color("1f4f73")
+	var m := Transform2D(0.0, s, wiggle, Vector2.ZERO)
+	_draw_body(m, wiggle_speed)
+	draw_set_transform_matrix(m)
+	var ink := INK
 	if sleeping:
 		# Paint over the open eye, then draw a closed one.
 		draw_circle(EYE, 5.0, BODY_COLOR)
@@ -272,3 +279,22 @@ func _draw() -> void:
 	if is_hungry():
 		# Mouth open = hungry, the only "tutorial" the player needs.
 		draw_circle(MOUTH, 6.0, ink)
+
+
+
+## Tail slice first, swinging with the swim speed, then the body over it so
+## the joint never shows a gap. A soft light on the back and a shadow on the
+## belly give the flat sprite some roundness.
+func _draw_body(m: Transform2D, swim_speed: float) -> void:
+	var ts := TEXTURE.get_size()
+	var half := ts / 2.0
+	var joint_px := half.x + TAIL_JOINT  # joint in texture pixels
+	var swing := sin(_time * swim_speed * 1.3) * (0.08 if sleeping else 0.28)
+	var pivot := Vector2(TAIL_JOINT, 0)
+	# Rotate the tail slice around the joint: move joint to origin, turn, move back.
+	draw_set_transform_matrix(m * Transform2D(swing, pivot) * Transform2D(0.0, -pivot))
+	var tail_w := joint_px + 6.0
+	draw_texture_rect_region(TEXTURE, Rect2(-half.x, -half.y, tail_w, ts.y), Rect2(0, 0, tail_w, ts.y))
+	draw_set_transform_matrix(m)
+	var body_w := ts.x - joint_px
+	draw_texture_rect_region(TEXTURE, Rect2(-half.x + joint_px, -half.y, body_w, ts.y), Rect2(joint_px, 0, body_w, ts.y))

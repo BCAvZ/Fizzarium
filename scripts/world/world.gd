@@ -76,6 +76,8 @@ var _plankton: Array[Vector3] = []
 ## Stars and plankton draw here: unshaded + additive, so the night
 ## darkening doesn't dim them and they read as real glow.
 var _glow_layer: Node2D
+## Shells, rings and starfish from the Tricks branch.
+var props: TrickProps
 const DECOR := {
 	"rock_a": preload("res://assets/sprites/rock_a.png"),
 	"rock_b": preload("res://assets/sprites/rock_b.png"),
@@ -91,6 +93,10 @@ func _ready() -> void:
 	avatar.arrived.connect(_handle_arrival)
 	_layout()
 	_setup_fx()
+	props = TrickProps.new()
+	props.world = self
+	add_child(props)
+	move_child(props, 2)  # over the water light, under plants, fish and Fi
 	avatar.world = self
 	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
@@ -225,7 +231,10 @@ func _bed_leaf_base() -> Vector2:
 
 func _bed_leaf_height() -> float:
 	var half_height := Fish.TEXTURE.get_height() * 0.5 * Fish.SPRITE_SCALE * fish.size()
-	return clampf(half_height * 2.0 + 70.0, 200.0, (_floor_y() - _water_surface_y()) * 0.8)
+	# High in the water, like a canopy: well above the plants, with room for
+	# the fish to tuck in underneath.
+	var depth := _floor_y() - _water_surface_y()
+	return clampf(maxf(half_height * 2.0 + 130.0, depth * 0.66), 200.0, depth * 0.85)
 
 
 func _bed_leaf_blade_center() -> Vector2:
@@ -247,6 +256,8 @@ func _layout() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if props.arranging:
+		return  # the props handle dragging while arranging
 	# At night the pond rests; the night screen handles input.
 	if not GameState.is_day() or fish.scripted:
 		return
@@ -426,12 +437,15 @@ const MAX_COMBO := 5
 var combo := 0
 
 
-func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float, bubbled: bool) -> void:
+func _on_fish_ate(at: Vector2, trick_name: String, trick_count: int, value_mult: float, bubbled: bool) -> void:
 	var amount := maxi(1, int(round(GameState.feed_coins() * value_mult)))
 	Sfx.play(&"gulp", 0.1)
 	if trick_name != "":
 		combo = mini(combo + 1, MAX_COMBO)
-		amount *= 1 + combo
+		# Each extra different trick in the same throw adds one more step,
+		# and Showman adds 20% per level on top.
+		amount *= 1 + combo + (trick_count - 1)
+		amount = int(round(amount * (1.0 + 0.2 * GameState.level_of(&"trick_showman"))))
 		var label := trick_name if combo == 1 else "%s  Combo x%d!" % [trick_name, combo + 1]
 		FloatingText.spawn(self, at + Vector2(-60, -40), label, Color("9dffb0"))
 		# The chime climbs a step with every link in the chain.
@@ -499,6 +513,7 @@ func save_state() -> Dictionary:
 		"fruits": fruit_list,
 		"fish": [fish_off.x, fish_off.y, fish.since_meal],
 		"fi_x": avatar.position.x - bowl_center.x,
+		"props": props.save_state(),
 	}
 
 
@@ -515,6 +530,7 @@ func load_state(state: Dictionary) -> void:
 		fish.since_meal = f[2]
 	if state.has("fi_x"):
 		avatar.position = floor_point(bowl_center.x + float(state["fi_x"]))
+	props.load_state(state.get("props", []))
 	queue_redraw()
 
 

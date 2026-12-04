@@ -37,13 +37,13 @@ func _initialize() -> void:
 	# Combos: two trick meals then a plain one.
 	gs.coins = 0
 	var base: int = gs.feed_coins()
-	world._on_fish_ate(world.bowl_center, "Bank shot!", 1.0, false)
+	world._on_fish_ate(world.bowl_center, "Bank shot!", 1, 1.0, false)
 	var after1: int = gs.coins
-	world._on_fish_ate(world.bowl_center, "Bank shot!", 1.0, false)
+	world._on_fish_ate(world.bowl_center, "Bank shot!", 1, 1.0, false)
 	var after2: int = gs.coins - after1
-	world._on_fish_ate(world.bowl_center, "", 1.0, true)
+	world._on_fish_ate(world.bowl_center, "", 0, 1.0, true)
 	var combo_after_bubble: int = world.combo
-	world._on_fish_ate(world.bowl_center, "", 1.0, false)
+	world._on_fish_ate(world.bowl_center, "", 0, 1.0, false)
 	await _wait(0.3)
 	_shot("dart_2_combo")
 	print("base %d, trick1 %d (x2), trick2 %d (x3), combo after bubble %d, after plain %d" % [base, after1, after2, combo_after_bubble, world.combo])

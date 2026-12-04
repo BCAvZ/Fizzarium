@@ -84,7 +84,7 @@ func _build_title() -> void:
 		logo.add_child(holder)
 	logo.add_child(_label("arium", 110, Color.WHITE))
 	box.add_child(logo)
-	box.add_child(_label("Fi and Zzz, from a beach aquarium to the ocean", 28, Color(1, 1, 1, 0.8)))
+	box.add_child(_label("Fi and a hungry fish, from a beach aquarium to the ocean", 28, Color(1, 1, 1, 0.8)))
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 40)
 	box.add_child(spacer)
