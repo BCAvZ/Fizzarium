@@ -124,10 +124,19 @@ func level_of(id: StringName) -> int:
 	return int(upgrade_levels.get(String(id), 0))
 
 
+## Price of the next level. Repeatable upgrades scale with the world's prices,
+## so coins stay meaningful after the leap; one-time unlocks keep their price.
+func upgrade_cost(up: UpgradeData) -> int:
+	var cost := up.cost_at(level_of(up.id))
+	if up.max_level > 1:
+		cost = int(round(cost * current_world().cost_mult))
+	return cost
+
+
 ## Buys the next level if affordable. Returns true on success.
 func buy_upgrade(up: UpgradeData) -> bool:
 	var level := level_of(up.id)
-	if level >= up.max_level or not spend_coins(up.cost_at(level)):
+	if level >= up.max_level or not spend_coins(upgrade_cost(up)):
 		return false
 	upgrade_levels[String(up.id)] = level + 1
 	upgrades_changed.emit()
@@ -217,7 +226,7 @@ func fruit_time() -> float:
 
 
 func feed_coins() -> int:
-	return int(round(balance.coins_per_feed * pow(1.25, level_of(&"juicier_fruit")) * current_world().value_mult))
+	return int(round(balance.coins_per_feed * pow(1.15, level_of(&"juicier_fruit")) * current_world().value_mult))
 
 
 func add_coins(amount: int, earned := false) -> void:

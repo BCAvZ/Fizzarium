@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1")
 display_name = "Beach fishbowl"
+meals_to_leave = 450.0

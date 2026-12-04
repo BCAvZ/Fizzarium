@@ -9,4 +9,4 @@ display_name = "Sunnier days"
 description = "Plants and fruit grow 15% faster."
 base_cost = 60
 cost_growth = 1.8
-max_level = 5
+max_level = 10

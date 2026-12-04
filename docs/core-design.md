@@ -58,6 +58,16 @@ Rather than a separate harsh reset layered on top, **each day *is* a light prest
 
 A bigger optional reset (empty the pond for a permanent multiplier + unlock new species) is a natural **post-v1 extension**, once there's enough accumulated progression to make resetting meaningful — not required to ship the first escalation phase.
 
+## Pacing (tuned 2026-12-04)
+
+Target is about 2 hours to the ending. `python3 tools/pace_sim.py` plays an idealized
+run (4 s per fruit, cheapest upgrade each night) and currently reports bowl 27 min,
+pond 23 min, ocean 50 min, 100 min total; real players are slower. Levers live in
+`data/worlds/*.tres` (meals_to_leave 450 / 2000 / 4500, value_mult 1 / 2 / 4,
+cost_mult 1 / 3 / 9) and `data/upgrades/*.tres`. Repeatable upgrades cost more in
+later worlds (price × cost_mult). Late-game coins still pile up: the automation step
+(bubble wand) is meant to be the big coin sink, so re-run the sim after it lands.
+
 ## Explicitly deferred
 - Full prestige/reset-for-multiplier system (post-v1)
 - Multiple escalation phases beyond the first
