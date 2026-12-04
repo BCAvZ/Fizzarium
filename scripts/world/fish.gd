@@ -24,6 +24,8 @@ var _wander_timer := 0.0
 var _facing := 1.0
 var _time := randf() * TAU
 var _chasing: Fruit
+var sleeping := false
+var _z_timer := 0.0
 
 
 func is_hungry() -> bool:
@@ -34,8 +36,19 @@ func _ready() -> void:
 	_target = position
 
 
+func _ready_for_morning() -> void:
+	sleeping = false
+	# Hunger resets each morning: Zzz wakes up hungry.
+	since_meal = 999.0
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if not GameState.is_day():
+		_night_process(delta)
+		return
+	if sleeping:
+		_ready_for_morning()
 	since_meal += delta
 	# A thrown fruit that reaches the fish is eaten, hungry or not.
 	for f in world.fruits_node.get_children():
@@ -62,6 +75,27 @@ func _process(delta: float) -> void:
 			_facing = signf(to_target.x)
 	if _chasing and position.distance_to(_chasing.position) <= EAT_DISTANCE:
 		_eat(_chasing)
+	queue_redraw()
+
+
+## At night Zzz swims under the big background leaf and falls asleep,
+## blowing z bubbles (the "zzz" in Fizzarium).
+func _night_process(delta: float) -> void:
+	_chasing = null
+	var bed: Vector2 = world.sleep_spot()
+	var to_bed := bed - position
+	if to_bed.length() > 4.0:
+		sleeping = false
+		position += to_bed.limit_length(wander_speed * 1.5 * delta)
+		if absf(to_bed.x) > 3.0:
+			_facing = signf(to_bed.x)
+	else:
+		sleeping = true
+		_z_timer -= delta
+		if _z_timer <= 0.0:
+			_z_timer = 1.3
+			var mouth := position + Vector2(_facing * 30.0 * SIZE, -10.0)
+			FloatingText.spawn(world, mouth, "z", Color(1, 1, 1, 0.9), 2.2, 110.0, randi_range(24, 38))
 	queue_redraw()
 
 
@@ -93,7 +127,7 @@ func _eat(fruit: Fruit) -> void:
 
 
 func _draw() -> void:
-	var wiggle := sin(_time * (9.0 if _chasing else 3.0)) * 0.25
+	var wiggle := sin(_time * (9.0 if _chasing else (1.0 if sleeping else 3.0))) * 0.25
 	var s := Vector2(_facing * SIZE, SIZE)
 	draw_set_transform(Vector2.ZERO, 0, s)
 	# Tail
@@ -102,6 +136,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, s * Vector2(1.25, 0.9))
 	draw_circle(Vector2.ZERO, 20, color)
 	draw_set_transform(Vector2.ZERO, 0, s)
+	if sleeping:
+		# Closed eye: a little downward arc.
+		draw_arc(Vector2(12, -4), 5, deg_to_rad(20), deg_to_rad(160), 8, Color("2b2b3a"), 1.5, true)
+		return
 	draw_circle(Vector2(12, -4), 6, Color.WHITE)
 	draw_circle(Vector2(13, -4), 3.5, Color("2b2b3a"))
 	if is_hungry():

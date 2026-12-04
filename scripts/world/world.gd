@@ -17,6 +17,7 @@ const SPOT_TAP_RADIUS := 40.0
 @onready var fruits_node: Node2D = $Fruits
 @onready var fish: Fish = $Fish
 @onready var aim_line: Line2D = $AimLine
+@onready var darkness: CanvasModulate = $Darkness
 
 ## Centre of the bowl in local coordinates, recomputed when the screen resizes.
 var bowl_center := Vector2.ZERO
@@ -24,6 +25,11 @@ var bowl_center := Vector2.ZERO
 var plants: Dictionary[int, Plant] = {}
 ## What to do when the avatar reaches its target (empty = nothing).
 var _on_arrival := Callable()
+## 0..1, smoothed toward their targets every frame so dusk and dawn fade.
+var _rain := 0.0
+var _dark := 0.0
+var _rain_drops: Array[Vector3] = []  # x, y, speed
+var _time := 0.0
 ## Fruit currently being dragged for a flick, and where the drag started.
 var _dragged: Fruit
 var _drag_start := Vector2.ZERO
@@ -48,6 +54,39 @@ func _ready() -> void:
 		load_state(GameState.loaded_sections[String(name)])
 
 
+func _process(delta: float) -> void:
+	_time += delta
+	# Rain starts in the last 15% of the day: a calm, telegraphed close.
+	var p := GameState.day_progress()
+	var rain_target := 1.0 if not GameState.is_day() else clampf((p - 0.85) / 0.15, 0.0, 1.0)
+	var dark_target := 1.0 if not GameState.is_day() else clampf((p - 0.9) / 0.1, 0.0, 1.0) * 0.6
+	_rain = move_toward(_rain, rain_target, delta * 0.5)
+	_dark = move_toward(_dark, dark_target, delta * 0.4)
+	darkness.color = Color.WHITE.lerp(Color(0.32, 0.38, 0.62), _dark)
+	_update_rain(delta)
+	queue_redraw()
+
+
+func _update_rain(delta: float) -> void:
+	var size := get_viewport_rect().size
+	var wanted := int(160 * _rain)
+	while _rain_drops.size() < wanted:
+		_rain_drops.append(Vector3(randf() * size.x, randf() * -size.y, randf_range(700, 1000)))
+	while _rain_drops.size() > wanted:
+		_rain_drops.pop_back()
+	for i in _rain_drops.size():
+		var d := _rain_drops[i]
+		d.y += d.z * delta
+		if d.y > size.y:
+			d = Vector3(randf() * size.x, randf_range(-60, 0), d.z)
+		_rain_drops[i] = d
+
+
+## Where Zzz sleeps: tucked under the big background leaf.
+func sleep_spot() -> Vector2:
+	return clamp_to_water(bowl_center + Vector2(-data.bowl_radius * 0.3, data.bowl_radius * 0.7), 75.0)
+
+
 func _layout() -> void:
 	# With stretch aspect "expand", a wide phone gets a wider viewport than
 	# 1280. Re-centre so the bowl stays in the middle on every screen.
@@ -62,6 +101,9 @@ func _layout() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# At night the pond rests; the night screen handles input.
+	if not GameState.is_day():
+		return
 	if event is InputEventMouseMotion and _dragged:
 		_update_aim(make_input_local(event).position)
 		return
@@ -145,7 +187,7 @@ func _on_fish_ate(at: Vector2, trick_shot: bool) -> void:
 	if trick_shot:
 		amount *= GameState.balance.trick_shot_multiplier
 		FloatingText.spawn(self, at + Vector2(-40, -40), "Trick shot!", Color("9dffb0"))
-	GameState.add_coins(amount)
+	GameState.add_coins(amount, true)
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
 
@@ -297,8 +339,14 @@ func _draw() -> void:
 	var horizon := bowl_center.y + data.bowl_radius * 0.6
 	draw_rect(Rect2(0, 0, size.x, horizon), data.sky_color)
 	draw_rect(Rect2(0, horizon, size.x, size.y - horizon), data.ground_color)
-	# Sun placeholder (step 7 animates it across the sky).
-	draw_circle(Vector2(size.x * 0.85, 90), 46, Color("ffe27a"))
+	# Sky darkens toward night; the sun arcs from left to right over the day.
+	var p := GameState.day_progress()
+	if GameState.is_day():
+		var sun := Vector2(lerpf(size.x * 0.06, size.x * 0.94, p), 230.0 - sin(p * PI) * 170.0)
+		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
+		draw_circle(sun, 44, Color("ffe27a"))
+	else:
+		draw_circle(Vector2(size.x * 0.85, 90), 34, Color("f4f1d0"))
 
 	var r := data.bowl_radius
 	# Shadow under the bowl.
@@ -307,6 +355,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 	draw_colored_polygon(_water_polygon(), data.water_color)
+	_draw_bed_leaf()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
 	# Glass rim and a highlight streak.
 	draw_arc(bowl_center, r, 0, TAU, 96, data.glass_color, 6, true)
@@ -317,6 +366,39 @@ func _draw() -> void:
 		if not plants.has(i):
 			draw_circle(spots[i], 12, Color(0.55, 0.42, 0.25, 0.5))
 			draw_circle(spots[i] + Vector2(0, -4), 5, Color("8a6a3a"))
+	# Rain streaks, plus little rings where drops hit the water surface.
+	var rain_color := Color(0.5, 0.62, 0.85, 0.6 * _rain).lerp(Color(0.85, 0.92, 1.0, 0.55 * _rain), _dark)
+	for d in _rain_drops:
+		draw_line(Vector2(d.x, d.y), Vector2(d.x - 3, d.y - 16), rain_color, 2.0)
+	if _rain > 0.05:
+		var surface := _water_surface_y()
+		for k in 5:
+			var t := fmod(_time * 0.9 + k * 0.37, 1.0)
+			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * data.bowl_radius * 0.7
+			draw_set_transform(Vector2(rx, surface), 0, Vector2(1, 0.3))
+			draw_arc(Vector2.ZERO, 6 + t * 26, 0, TAU, 24, Color(1, 1, 1, (1.0 - t) * 0.6 * _rain), 2.0)
+		draw_set_transform(Vector2.ZERO)
+
+
+## A big background leaf on the left: Zzz's bed at night.
+func _draw_bed_leaf() -> void:
+	var base := bowl_center + Vector2(-data.bowl_radius * 0.62, data.bowl_radius * 0.74)
+	var col := Color(0.2, 0.5, 0.35, 0.8)
+	var pts := PackedVector2Array()
+	# Stem up and arching over to the right, wide leaf blade on top.
+	for i in 13:
+		var t := i / 12.0
+		pts.append(base + Vector2(t * 170.0, -sin(t * PI * 0.8) * 200.0 - t * 30.0))
+	draw_polyline(pts, col, 7.0, true)
+	var tip := pts[pts.size() - 1]
+	var blade := PackedVector2Array()
+	for i in 17:
+		var t := i / 16.0
+		blade.append(base + Vector2(40, -200).lerp(tip - base + Vector2(30, 10), t) + Vector2(0, -sin(t * PI) * 26.0))
+	for i in range(16, -1, -1):
+		var t := i / 16.0
+		blade.append(base + Vector2(40, -200).lerp(tip - base + Vector2(30, 10), t) + Vector2(0, sin(t * PI) * 22.0))
+	draw_colored_polygon(blade, Color(0.25, 0.6, 0.4, 0.85))
 
 
 ## The part of the bowl circle below a horizontal line, as a polygon.

@@ -10,6 +10,10 @@ extends Node
 ## and GameState stores each under the node's name in one JSON file.
 
 signal coins_changed(new_total: int)
+## Emitted when day turns to night (is_day = false) and back.
+signal phase_changed(is_day: bool)
+
+enum Phase { DAY, NIGHT }
 
 const BALANCE_PATH := "res://data/balance.tres"
 const SAVE_PATH := "user://save.json"
@@ -19,6 +23,12 @@ const AUTOSAVE_SEC := 10.0
 
 var balance: Balance = preload(BALANCE_PATH)
 var coins: int = 0
+var phase := Phase.DAY
+var day_number := 1
+## Seconds into the current day.
+var day_time := 0.0
+## Coins earned from feeding today, shown in the night summary.
+var earned_today := 0
 ## Per-node saved sections, read once at startup. Nodes in "persist" pull
 ## their section from here in their own _ready().
 var loaded_sections: Dictionary = {}
@@ -42,8 +52,40 @@ func _notification(what: int) -> void:
 		save_game()
 
 
-func add_coins(amount: int) -> void:
+func _process(delta: float) -> void:
+	if phase != Phase.DAY:
+		return
+	day_time += delta
+	if day_time >= balance.day_length_sec:
+		day_time = balance.day_length_sec
+		phase = Phase.NIGHT
+		phase_changed.emit(false)
+		save_game()
+
+
+func is_day() -> bool:
+	return phase == Phase.DAY
+
+
+## 0 at sunrise, 1 at sunset.
+func day_progress() -> float:
+	return day_time / balance.day_length_sec
+
+
+## Called from the night screen: sleep and start the next day.
+func start_next_day() -> void:
+	day_number += 1
+	day_time = 0.0
+	earned_today = 0
+	phase = Phase.DAY
+	phase_changed.emit(true)
+	save_game()
+
+
+func add_coins(amount: int, earned := false) -> void:
 	coins += amount
+	if earned:
+		earned_today += amount
 	coins_changed.emit(coins)
 
 
@@ -60,7 +102,11 @@ func save_game() -> void:
 	var sections := {}
 	for node in get_tree().get_nodes_in_group("persist"):
 		sections[String(node.name)] = node.save_state()
-	var data := {"version": SAVE_VERSION, "coins": coins, "sections": sections}
+	var data := {
+		"version": SAVE_VERSION, "coins": coins, "sections": sections,
+		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
+		"earned_today": earned_today,
+	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
 	var tmp := SAVE_PATH + ".tmp"
@@ -78,6 +124,10 @@ func reset_game() -> void:
 	DirAccess.remove_absolute(SAVE_PATH)
 	loaded_sections = {}
 	coins = balance.starting_coins
+	day_number = 1
+	day_time = 0.0
+	earned_today = 0
+	phase = Phase.DAY
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -90,4 +140,8 @@ func _load_game() -> void:
 		push_warning("Save file unreadable, starting fresh")
 		return
 	coins = int(parsed.get("coins", coins))
+	day_number = int(parsed.get("day", 1))
+	day_time = float(parsed.get("day_time", 0.0))
+	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
+	earned_today = int(parsed.get("earned_today", 0))
 	loaded_sections = parsed.get("sections", {})
