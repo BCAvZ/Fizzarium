@@ -4,9 +4,9 @@ extends Node2D
 ## eats it for coins. Flicked (moving) fruit is noticed from further away,
 ## which is what makes flicking toward the fish worth doing.
 
-signal ate(at: Vector2, trick_name: String, value_mult: float)
+signal ate(at: Vector2, trick_name: String, value_mult: float, bubbled: bool)
 
-const NOTICE_RADIUS := 200.0
+const NOTICE_RADIUS := 360.0
 ## Kenney Fish Pack sprite (CC0). Drawn at SPRITE_SCALE so it matches the
 ## old placeholder's size; EYE and MOUTH are in sprite pixels from its centre.
 const TEXTURE := preload("res://assets/sprites/zzz.png")
@@ -14,13 +14,12 @@ const SPRITE_SCALE := 0.55
 const EYE := Vector2(37.5, -0.6)
 const MOUTH := Vector2(52, 12)
 const BODY_COLOR := Color(0.216, 0.647, 0.933)
-const NOTICE_RADIUS_MOVING := 420.0
+const NOTICE_RADIUS_MOVING := 560.0
 ## Draw scale on arrival in this world (set by World from WorldData). Zzz
 ## grows up to +60% as it eats, then it's big enough to leave.
 var base_size := 2.6
 
 @export var wander_speed: float = 55.0
-@export var chase_speed: float = 230.0
 @export var color: Color = Color("5aa9ff")
 
 var world: Node2D
@@ -36,9 +35,32 @@ var sleeping := false
 var scripted := false
 var _z_timer := 0.0
 
+## Hunting is a readable rhythm so players can play around it:
+## AIM (stops, wiggles, eyes locked: about to go), DART (straight lunge at
+## where the fruit was), REST (coasts and catches its breath). A shot
+## thrown during REST, or past Zzz mid-AIM, can still be turned into a
+## trick shot before Zzz gets to it.
+enum Hunt { NONE, AIM, DART, REST }
+const AIM_TIME := 0.45
+const DART_SPEED := 720.0
+const DART_DRAG := 3.2
+const REST_TIME := 1.1
+var hunt := Hunt.NONE
+var _hunt_timer := 0.0
+var _dart_velocity := Vector2.ZERO
+
 
 func size() -> float:
 	return base_size * (1.0 + 0.6 * GameState.growth_fraction())
+
+
+## Where the mouth is in world space (fruit near it counts as in reach).
+func mouth_position() -> Vector2:
+	return position + Vector2(_facing * MOUTH.x, MOUTH.y) * SPRITE_SCALE * size()
+
+
+func can_reach(p: Vector2) -> bool:
+	return position.distance_to(p) <= eat_distance() or mouth_position().distance_to(p) <= eat_distance() * 0.6
 
 
 func eat_distance() -> float:
@@ -76,31 +98,93 @@ func _process(delta: float) -> void:
 		if fruit and fruit.thrown and not fruit.is_queued_for_deletion() \
 				and position.distance_to(fruit.position) <= eat_distance():
 			_eat(fruit)
-	_chasing = _pick_fruit() if is_hungry() else null
+	if _hunt_process(delta):
+		queue_redraw()
+		return
 	var speed := wander_speed
-	if _chasing:
-		_target = _chasing.position
-		speed = chase_speed
-	else:
-		_wander_timer -= delta
-		if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
-			_wander_timer = randf_range(2.0, 4.0)
-			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius * Vector2(1.0, world.data.height_ratio)
-			_target = world.clamp_to_water(world.bowl_center + offset, 30.0 * size())
+	_wander_timer -= delta
+	if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
+		_wander_timer = randf_range(2.0, 4.0)
+		var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius * Vector2(1.0, world.data.height_ratio)
+		_target = world.clamp_to_water(world.bowl_center + offset, 30.0 * size())
 	var to_target := _target - position
 	var step := minf(speed * delta, to_target.length())
 	if to_target.length() > 0.5:
 		position += to_target.normalized() * step
 		if absf(to_target.x) > 3.0:
 			_facing = signf(to_target.x)
-	if _chasing and position.distance_to(_chasing.position) <= eat_distance():
-		_eat(_chasing)
 	queue_redraw()
+
+
+## Runs the AIM/DART/REST rhythm. Returns true while it is in charge of
+## movement (so wandering is skipped).
+func _hunt_process(delta: float) -> bool:
+	match hunt:
+		Hunt.NONE:
+			if not is_hungry():
+				return false
+			_chasing = _pick_fruit()
+			if _chasing == null:
+				return false
+			hunt = Hunt.AIM
+			_hunt_timer = AIM_TIME
+			return true
+		Hunt.AIM:
+			if not is_instance_valid(_chasing) or _chasing.is_queued_for_deletion():
+				_end_hunt(0.3)
+				return true
+			_face(_chasing.position.x - position.x)
+			_hunt_timer -= delta
+			if _hunt_timer <= 0.0:
+				# Lunge at where the fruit is now: a moving fruit can slip past.
+				# Leads a slowly sinking fruit a little, but not a fast flick:
+				# a well-thrown fruit should be able to beat Zzz.
+				var lead := _chasing.velocity.limit_length(60.0) * 0.4
+				var to := _chasing.position + lead - position
+				# Fast enough to cover the gap before drag stops it.
+				_dart_velocity = to.normalized() * minf(DART_SPEED, to.length() * DART_DRAG * 1.15 + 120.0)
+				hunt = Hunt.DART
+			return true
+		Hunt.DART:
+			_dart_velocity *= exp(-DART_DRAG * delta)
+			position = world.clamp_to_water(position + _dart_velocity * delta, 30.0 * size())
+			_face(_dart_velocity.x)
+			# Anything in reach of the mouth during the lunge is eaten.
+			for f in world.fruits_node.get_children():
+				var fruit := f as Fruit
+				if fruit and not fruit.is_queued_for_deletion() and can_reach(fruit.position):
+					_eat(fruit)
+					_end_hunt(REST_TIME)
+					return true
+			if _dart_velocity.length() < 40.0:
+				_end_hunt(REST_TIME * 0.6)  # missed: a shorter breather
+			return true
+		Hunt.REST:
+			_hunt_timer -= delta
+			# Coast gently; the slow wiggle shows it's catching its breath.
+			_target = position
+			if _hunt_timer <= 0.0:
+				hunt = Hunt.NONE
+			return true
+	return false
+
+
+func _end_hunt(rest: float) -> void:
+	hunt = Hunt.REST
+	_hunt_timer = rest
+	_chasing = null
+	_dart_velocity = Vector2.ZERO
+
+
+func _face(dx: float) -> void:
+	if absf(dx) > 3.0:
+		_facing = signf(dx)
 
 
 ## At night Zzz swims under the big background leaf and falls asleep,
 ## blowing z bubbles (the "zzz" in Fizzarium).
 func _night_process(delta: float) -> void:
+	hunt = Hunt.NONE
 	_chasing = null
 	var bed: Vector2 = world.sleep_spot()
 	var to_bed := bed - position
@@ -137,11 +221,12 @@ func _pick_fruit() -> Fruit:
 func _eat(fruit: Fruit) -> void:
 	var trick := fruit.trick_name
 	var value := fruit.seed.value_mult
+	var bubbled := fruit.bubbled
 	fruit.queue_free()
 	world.burst_bubbles(fruit.position, 6)
 	since_meal = 0.0
 	_chasing = null
-	ate.emit(position, trick, value)
+	ate.emit(position, trick, value, bubbled)
 	# Chomp: quick squash.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.3, 0.75), 0.07)
@@ -151,7 +236,16 @@ func _eat(fruit: Fruit) -> void:
 func _draw() -> void:
 	# A gentle skew back and forth reads as swimming without any animation
 	# frames: faster when chasing, barely at all when asleep.
-	var wiggle := sin(_time * (9.0 if _chasing else (1.0 if sleeping else 3.0))) * 0.12
+	# Wiggle speed tells the player what Zzz is about to do: a fast shiver
+	# while aiming, slow while resting.
+	var wiggle_speed := 3.0
+	match hunt:
+		Hunt.AIM: wiggle_speed = 22.0
+		Hunt.DART: wiggle_speed = 9.0
+		Hunt.REST: wiggle_speed = 1.5
+	if sleeping:
+		wiggle_speed = 1.0
+	var wiggle := sin(_time * wiggle_speed) * (0.2 if hunt == Hunt.AIM else 0.12)
 	var s := Vector2(_facing * size(), size()) * SPRITE_SCALE
 	draw_set_transform_matrix(Transform2D(0.0, s, wiggle, Vector2.ZERO))
 	draw_texture(TEXTURE, -TEXTURE.get_size() / 2.0)

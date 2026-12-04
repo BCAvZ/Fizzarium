@@ -38,6 +38,13 @@ const FLICK_MIN_DRAG := 24.0
 ## Flick speed per px of drag, and the cap.
 const FLICK_POWER := 6.0
 const FLICK_MAX_SPEED := 1300.0
+## Kick-harvest: press on a ripe plant, hold to charge, swipe to aim. On
+## release Fi runs over, jumps and kicks the fruit off in that direction.
+var _kick_plant: Plant
+var _kick_charge_start := 0.0
+var _kick_point := Vector2.ZERO
+const KICK_CHARGE_TIME := 0.8
+const KICK_MIN_SPEED := 380.0
 ## Bubble wand countdown to the next automatic delivery.
 var _bubble_timer := 0.0
 ## Rising air bubbles: x, y, speed, size. Ambient ones drift up from the
@@ -70,6 +77,7 @@ func _ready() -> void:
 	if GameState.loaded_sections.has(String(name)):
 		load_state(GameState.loaded_sections[String(name)])
 	GameState.leap_requested.connect(_play_leap)
+	GameState.phase_changed.connect(func(is_day): if not is_day: combo = 0)
 	if GameState.just_arrived:
 		GameState.just_arrived = false
 		_play_arrival()
@@ -87,6 +95,8 @@ func _process(delta: float) -> void:
 	_update_rain(delta)
 	_update_bubble_wand(delta)
 	_update_bubbles(delta)
+	if _kick_plant:
+		_update_kick_aim()  # the line grows as the charge builds
 	Sfx.set_rain(_rain)
 	queue_redraw()
 
@@ -136,12 +146,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _dragged:
 		_update_aim(make_input_local(event).position)
 		return
+	if event is InputEventMouseMotion and _kick_plant:
+		_kick_point = make_input_local(event).position
+		_update_kick_aim()
+		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var point: Vector2 = make_input_local(event).position
 	if not event.pressed:
 		if _dragged:
 			_release_flick(point)
+		elif _kick_plant:
+			_release_kick(point)
 		return
 	var fruit := _fruit_at(point)
 	if fruit:
@@ -153,6 +169,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var spot := _spot_at(point)
 	var target: Vector2
+	if spot >= 0 and plants.has(spot) and plants[spot].is_ripe():
+		# Start a kick: Fi heads over now, the swipe decides the rest.
+		_kick_plant = plants[spot]
+		_kick_charge_start = _time
+		_drag_start = point
+		_kick_point = point
+		var kx := plant_spot_positions()[spot].x
+		target = floor_point(kx + (-20.0 if avatar.position.x < kx else 20.0))
+		_on_arrival = Callable()
+		avatar.walk_to(target)
+		_show_tap_marker(target)
+		return
 	if spot >= 0:
 		# Stand beside the plant (on the side Fi comes from), then act.
 		var spot_x := plant_spot_positions()[spot].x
@@ -165,6 +193,66 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_arrival = Callable()
 	avatar.walk_to(target)
 	_show_tap_marker(target)
+
+
+func kick_charge() -> float:
+	if not _kick_plant:
+		return 0.0
+	return clampf((_time - _kick_charge_start) / KICK_CHARGE_TIME, 0.0, 1.0)
+
+
+func _kick_velocity(point: Vector2, charge: float) -> Vector2:
+	var drag := point - _drag_start
+	if drag.length() < FLICK_MIN_DRAG:
+		return Vector2.ZERO
+	return drag.normalized() * lerpf(KICK_MIN_SPEED, FLICK_MAX_SPEED, charge)
+
+
+func _update_kick_aim() -> void:
+	aim_line.clear_points()
+	if not is_instance_valid(_kick_plant):
+		return
+	var v := _kick_velocity(_kick_point, kick_charge())
+	if v == Vector2.ZERO:
+		return
+	var from := to_local(_kick_plant.fruit_position())
+	aim_line.add_point(from)
+	aim_line.add_point(from + v * 0.35)
+
+
+func _release_kick(point: Vector2) -> void:
+	var plant := _kick_plant
+	var charge := kick_charge()
+	_kick_plant = null
+	aim_line.clear_points()
+	if not is_instance_valid(plant) or not plant.is_ripe():
+		return
+	var v := _kick_velocity(point, charge)
+	if v == Vector2.ZERO:
+		# No swipe: a plain tap still harvests the gentle way.
+		_on_arrival = _interact_with_spot.bind(plant.spot_index)
+	else:
+		_on_arrival = _do_kick.bind(plant, v)
+	if not avatar._moving:
+		_handle_arrival()
+
+
+## Fi leaps to the fruit and kicks it away along v. A kicked fruit counts as
+## thrown, so it can bank, splash and score combos like a flick.
+func _do_kick(plant: Plant, v: Vector2) -> void:
+	if not is_instance_valid(plant) or not plant.is_ripe():
+		return
+	avatar.face(v.x)
+	var height := clampf(avatar.position.y - to_local(plant.fruit_position()).y - 30.0, 20.0, 160.0)
+	avatar.jump_kick(height, func():
+		if not plant.is_ripe():
+			return
+		var fruit := _harvest(plant)
+		fruit.position = to_local(plant.fruit_position())
+		fruit.scale = Vector2.ONE
+		fruit.flick(v)
+		burst_bubbles(fruit.position, 4)
+		Sfx.play(&"swish", 0.12))
 
 
 func _fruit_at(point: Vector2) -> Fruit:
@@ -224,15 +312,28 @@ func _perfect_kick(fruit: Fruit) -> Vector2:
 	return to_fish.normalized() * minf(to_fish.length() * Fruit.DRAG * 1.25, 1400.0)
 
 
-func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float) -> void:
+## Trick shots in a row build a combo: the 1st pays x2, the 2nd x3, up to
+## x6. A plain meal you fed (or Zzz snatched) breaks the chain; bubble-wand
+## meals don't count either way, so automation never punishes you.
+const MAX_COMBO := 5
+var combo := 0
+
+
+func _on_fish_ate(at: Vector2, trick_name: String, value_mult: float, bubbled: bool) -> void:
 	var amount := maxi(1, int(round(GameState.feed_coins() * value_mult)))
 	Sfx.play(&"gulp", 0.1)
 	if trick_name != "":
-		amount *= GameState.balance.trick_shot_multiplier
-		FloatingText.spawn(self, at + Vector2(-40, -40), trick_name, Color("9dffb0"))
-		Sfx.play(&"trick", 0.0)
-		burst_bubbles(at, 10)
+		combo = mini(combo + 1, MAX_COMBO)
+		amount *= 1 + combo
+		var label := trick_name if combo == 1 else "%s  Combo x%d!" % [trick_name, combo + 1]
+		FloatingText.spawn(self, at + Vector2(-60, -40), label, Color("9dffb0"))
+		# The chime climbs a step with every link in the chain.
+		Sfx.play(&"trick", 0.0, 0.0, pow(1.06, combo - 1))
+		burst_bubbles(at, 8 + combo * 3)
 	else:
+		if not bubbled and combo > 0:
+			FloatingText.spawn(self, at + Vector2(-40, -40), "Combo lost", Color(1, 1, 1, 0.7), 1.2)
+			combo = 0
 		Sfx.play(&"coin", 0.05)
 	GameState.add_coins(amount, true)
 	GameState.add_growth(value_mult)
@@ -617,6 +718,12 @@ func _draw() -> void:
 		if not plants.has(i):
 			draw_circle(spots[i], 12, Color(0.55, 0.42, 0.25, 0.5))
 			draw_circle(spots[i] + Vector2(0, -4), 5, Color("8a6a3a"))
+	if is_instance_valid(_kick_plant):
+		# Charge ring around the fruit: fills over KICK_CHARGE_TIME.
+		var at := to_local(_kick_plant.fruit_position())
+		var c := kick_charge()
+		draw_arc(at, 30.0, 0, TAU, 32, Color(1, 1, 1, 0.25), 4.0, true)
+		draw_arc(at, 30.0, -PI / 2, -PI / 2 + TAU * c, 32, Color("ffe27a").lerp(Color("ff8a5a"), c), 5.0, true)
 	for b in _bubbles:
 		var bs := BUBBLE_TEX.get_size() * b.w
 		draw_texture_rect(BUBBLE_TEX, Rect2(b.x - bs.x / 2.0, b.y - bs.y / 2.0, bs.x, bs.y), false, Color(1, 1, 1, 0.7))

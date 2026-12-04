@@ -28,6 +28,8 @@ var _moving := false
 var _facing := 1.0
 var _time := 0.0
 var _hop := 0.0  # current hop height, animated by hop()
+## True during a jump-kick: legs swing into a kick pose.
+var _kicking := false
 var _idle_timer := randf_range(IDLE_WANDER_MIN, IDLE_WANDER_MAX)
 var _wandering := false
 
@@ -61,6 +63,17 @@ func hop() -> void:
 	tween.tween_property(self, "_hop", 0.0, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
+## The jump-kick: Fi leaps up to `height`, calls on_peak at the top (the
+## kick itself), then drops back down with a little squash on landing.
+func jump_kick(height: float, on_peak: Callable) -> void:
+	_kicking = true
+	var tween := create_tween()
+	tween.tween_property(self, "_hop", height, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(on_peak)
+	tween.tween_property(self, "_hop", 0.0, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(func(): _kicking = false)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if not _moving and world:
@@ -90,6 +103,8 @@ func _draw() -> void:
 	var ink := Color("2b2b3a")
 	# Legs: swing back and forth while walking, stand still otherwise.
 	var swing := sin(_time * 14.0) * 7.0 if _moving else 0.0
+	if _kicking:
+		swing = 10.0  # one leg out front: the kick
 	var hip := Vector2(0, -16)
 	for side in [-1.0, 1.0]:
 		var foot := Vector2(side * 4.0 + swing * side, 0)
