@@ -7,15 +7,26 @@ extends Node2D
 
 @export var data: WorldData
 
+## How close (px, horizontally) a tap must be to a plant spot to count.
+## Generous on purpose: fingers are fat.
+const SPOT_TAP_RADIUS := 40.0
+
 @onready var avatar: Avatar = $Avatar
 @onready var tap_marker: Node2D = $TapMarker
+@onready var plants_node: Node2D = $Plants
+@onready var fruits_node: Node2D = $Fruits
 
 ## Centre of the bowl in local coordinates, recomputed when the screen resizes.
 var bowl_center := Vector2.ZERO
+## spot index -> Plant
+var plants: Dictionary[int, Plant] = {}
+## What to do when the avatar reaches its target (empty = nothing).
+var _on_arrival := Callable()
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
+	avatar.arrived.connect(_handle_arrival)
 	_layout()
 	avatar.position = bowl_center + Vector2(0, data.bowl_radius * 0.45)
 
@@ -25,14 +36,74 @@ func _layout() -> void:
 	# 1280. Re-centre so the bowl stays in the middle on every screen.
 	var size := get_viewport_rect().size
 	bowl_center = Vector2(size.x * 0.5, size.y * 0.52)
+	var spots := plant_spot_positions()
+	for i in plants:
+		plants[i].position = spots[i]
 	queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var target := clamp_to_water(make_input_local(event).position)
+		var point: Vector2 = make_input_local(event).position
+		var spot := _spot_at(point)
+		var target: Vector2
+		if spot >= 0:
+			# Swim to just above the spot, then act when we get there.
+			target = clamp_to_water(plant_spot_positions()[spot] + Vector2(0, -60))
+			_on_arrival = _interact_with_spot.bind(spot)
+		else:
+			target = clamp_to_water(point)
+			_on_arrival = Callable()
 		avatar.swim_to(target)
 		_show_tap_marker(target)
+
+
+func _handle_arrival() -> void:
+	if _on_arrival.is_valid():
+		var action := _on_arrival
+		_on_arrival = Callable()
+		action.call()
+
+
+## Index of the plant spot under a tap, or -1. A grown plant's whole height
+## counts, so tapping the fruit at the top works too.
+func _spot_at(point: Vector2) -> int:
+	var spots := plant_spot_positions()
+	for i in spots.size():
+		var spot := spots[i]
+		var top := spot.y - (Plant.MAX_HEIGHT + 40.0 if plants.has(i) else 50.0)
+		if absf(point.x - spot.x) <= SPOT_TAP_RADIUS and point.y >= top and point.y <= spot.y + 40.0:
+			return i
+	return -1
+
+
+func _interact_with_spot(spot: int) -> void:
+	if not plants.has(spot):
+		_try_plant(spot)
+	elif plants[spot].is_ripe():
+		_harvest(plants[spot])
+
+
+func _try_plant(spot: int) -> void:
+	var at := plant_spot_positions()[spot]
+	var cost := GameState.balance.seed_cost
+	if not GameState.spend_coins(cost):
+		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
+		return
+	var plant := Plant.new()
+	plant.spot_index = spot
+	plant.position = at
+	plants_node.add_child(plant)
+	plants[spot] = plant
+	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
+	queue_redraw()
+
+
+func _harvest(plant: Plant) -> void:
+	var fruit := Fruit.new()
+	fruits_node.add_child(fruit)
+	fruit.pop_from(to_local(plant.fruit_position()), _floor_y() + randf_range(8.0, 24.0))
+	plant.harvest()
 
 
 ## Nearest point inside the water that the avatar may occupy.
@@ -88,8 +159,12 @@ func _draw() -> void:
 	# Glass rim and a highlight streak.
 	draw_arc(bowl_center, r, 0, TAU, 96, data.glass_color, 6, true)
 	draw_arc(bowl_center, r - 22, deg_to_rad(200), deg_to_rad(245), 24, Color(1, 1, 1, 0.5), 10, true)
-	for spot in plant_spot_positions():
-		draw_circle(spot, 8, Color(0.55, 0.42, 0.25, 0.6))
+	# Empty spots show a little seed mound so it's obvious where to tap.
+	var spots := plant_spot_positions()
+	for i in spots.size():
+		if not plants.has(i):
+			draw_circle(spots[i], 12, Color(0.55, 0.42, 0.25, 0.5))
+			draw_circle(spots[i] + Vector2(0, -4), 5, Color("8a6a3a"))
 
 
 ## The part of the bowl circle below a horizontal line, as a polygon.
