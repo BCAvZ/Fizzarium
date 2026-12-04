@@ -7,7 +7,18 @@ extends Node2D
 var goal_label: Label
 
 
+## Draw the world through the 3D stage (only the beach tank so far; the
+## pond and ocean still draw in 2D). Tests can turn it off.
+static var use_3d := true
+var stage: Stage3D
+
+
 func _ready() -> void:
+	var world: Node2D = $World
+	if use_3d and world.data.is_tank:
+		stage = Stage3D.new()
+		add_child(stage)
+		stage.setup(world)
 	GameState.coins_changed.connect(_on_coins_changed)
 	_on_coins_changed(GameState.coins)
 	GameState.phase_changed.connect(func(_d): _update_day_label())

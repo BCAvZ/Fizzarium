@@ -78,15 +78,15 @@ func _mouse(at: Vector2, pressed: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = pressed
-	e.position = at
-	e.global_position = at
+	e.position = _scr(at)
+	e.global_position = _scr(at)
 	Input.parse_input_event(e)
 
 
 func _motion(at: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
-	e.position = at
-	e.global_position = at
+	e.position = _scr(at)
+	e.global_position = _scr(at)
 	Input.parse_input_event(e)
 
 
@@ -96,3 +96,9 @@ func _wait(sec: float) -> void:
 
 func _shot(name: String) -> void:
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+
+
+## World point -> screen point (the 3D stage's camera decides where it shows).
+func _scr(at: Vector2) -> Vector2:
+	var w = current_scene.get_node_or_null("World") if current_scene else null
+	return w.screen_point(at) if w else at
