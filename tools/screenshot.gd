@@ -42,6 +42,8 @@ func _initialize() -> void:
 	await _wait(2.6 * 20.0)
 	Engine.time_scale = 1.0
 	_shot("3_ripe")
+	# Fi wanders while idle; start beside the plant so timing doesn't depend on luck.
+	world.avatar.position = world.floor_point(spots[0].x + 60.0)
 	_tap(spots[0] + Vector2(0, -130))  # tap the fruit at the top of plant 0
 	await _wait(2.5)
 	_shot("4_harvested")
@@ -62,6 +64,7 @@ func _initialize() -> void:
 	world.fish.since_meal = -9999.0  # stays full so it won't snatch the next fruit
 	# Trick shot: harvest plant 2, flick it hard at the left glass, then
 	# move the fish onto the fruit once it has bounced.
+	world.avatar.position = world.floor_point(spots[1].x + 60.0)
 	_tap(spots[1] + Vector2(0, -130))
 	await _wait(2.5)
 	var f2: Node2D = world.fruits_node.get_child(0)
