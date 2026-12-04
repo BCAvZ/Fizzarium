@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 8b: seeds, tools and the open-top bowl.
+Step 9 of 13: Zzz grows up and leaps to the pond.
 
 ## Stack
 

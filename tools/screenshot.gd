@@ -18,6 +18,9 @@ func _initialize() -> void:
 	gs.coins = gs.balance.starting_coins
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	current_scene = main
+	gs.world_index = 0
+	gs.zzz_growth = 0.0
 	var world = main.get_node("World")
 	await _wait(0.5)
 	_shot("1_start")

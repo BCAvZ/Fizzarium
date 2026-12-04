@@ -14,6 +14,9 @@ signal coins_changed(new_total: int)
 signal phase_changed(is_day: bool)
 signal upgrades_changed
 signal seed_selected(seed: SeedData)
+signal growth_changed(fraction: float)
+## The night panel asks the world to play the leap to the next world.
+signal leap_requested
 
 enum Phase { DAY, NIGHT }
 
@@ -39,6 +42,16 @@ var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/bubble_pod.tres"),
 	preload("res://data/seeds/golden_coral.tres"),
 ]
+## The worlds in order. world_index points into this.
+var worlds: Array[WorldData] = [
+	preload("res://data/worlds/world_1_fishbowl.tres"),
+	preload("res://data/worlds/world_2_pond.tres"),
+]
+var world_index := 0
+## Zzz's growth in the current world, in value-weighted meals.
+var zzz_growth := 0.0
+## Set for one load after a leap, so the new world plays its arrival.
+var just_arrived := false
 ## Seed the player plants next.
 var selected_seed: SeedData = seed_list[0]
 ## upgrade id -> level bought
@@ -118,6 +131,43 @@ func buy_upgrade(up: UpgradeData) -> bool:
 	return true
 
 
+func current_world() -> WorldData:
+	return worlds[mini(world_index, worlds.size() - 1)]
+
+
+## 0..1 progress toward leaving the current world.
+func growth_fraction() -> float:
+	return clampf(zzz_growth / current_world().meals_to_leave, 0.0, 1.0)
+
+
+func can_leap() -> bool:
+	return growth_fraction() >= 1.0 and world_index + 1 < worlds.size()
+
+
+func add_growth(meals: float) -> void:
+	zzz_growth += meals
+	growth_changed.emit(growth_fraction())
+
+
+## Move to the next world. Coins, seeds, tools and upgrades carry over; the
+## new world starts empty (Bart's call, 2026-12-04).
+func advance_world() -> void:
+	world_index += 1
+	zzz_growth = 0.0
+	just_arrived = true
+	loaded_sections.erase("World")
+	day_time = 0.0
+	earned_today = 0
+	phase = Phase.DAY
+	get_tree().reload_current_scene()
+	# Save once the new world exists, so its fresh state is what's stored.
+	get_tree().create_timer(0.5).timeout.connect(save_game)
+
+
+func seed_cost(sd: SeedData) -> int:
+	return int(round(sd.cost * current_world().cost_mult))
+
+
 func has(id: StringName) -> bool:
 	return level_of(id) > 0
 
@@ -158,7 +208,7 @@ func fruit_time() -> float:
 
 
 func feed_coins() -> int:
-	return int(round(balance.coins_per_feed * pow(1.25, level_of(&"juicier_fruit"))))
+	return int(round(balance.coins_per_feed * pow(1.25, level_of(&"juicier_fruit")) * current_world().value_mult))
 
 
 func add_coins(amount: int, earned := false) -> void:
@@ -185,6 +235,7 @@ func save_game() -> void:
 		"version": SAVE_VERSION, "coins": coins, "sections": sections,
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
 		"earned_today": earned_today, "upgrades": upgrade_levels,
+		"world": world_index, "zzz_growth": zzz_growth,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -209,6 +260,8 @@ func reset_game() -> void:
 	phase = Phase.DAY
 	upgrade_levels = {}
 	selected_seed = seed_list[0]
+	world_index = 0
+	zzz_growth = 0.0
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -226,6 +279,8 @@ func _load_game() -> void:
 		return
 	coins = int(parsed.get("coins", coins))
 	upgrade_levels = parsed.get("upgrades", {})
+	world_index = int(parsed.get("world", 0))
+	zzz_growth = float(parsed.get("zzz_growth", 0.0))
 	day_number = int(parsed.get("day", 1))
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY

@@ -16,7 +16,7 @@ func _rebuild() -> void:
 	visible = seeds.size() > 1
 	for sd in seeds:
 		var b := Button.new()
-		b.text = "%s  %d" % [sd.display_name, sd.cost]
+		b.text = "%s  %d" % [sd.display_name, GameState.seed_cost(sd)]
 		b.custom_minimum_size = Vector2(0, 60)
 		b.add_theme_font_size_override("font_size", 22)
 		b.toggle_mode = true
