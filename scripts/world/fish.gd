@@ -241,6 +241,9 @@ func _eat(fruit: Fruit) -> void:
 	var trick := fruit.trick_name
 	var count := fruit.trick_count
 	var value := fruit.seed.value_mult
+	if fruit.golden and trick != "":
+		value *= 4.0
+		trick = "Golden " + trick
 	var bubbled := fruit.bubbled
 	fruit.queue_free()
 	world.burst_bubbles(fruit.position, 6)

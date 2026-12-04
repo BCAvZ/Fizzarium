@@ -458,6 +458,14 @@ func _on_fish_ate(at: Vector2, trick_name: String, trick_count: int, value_mult:
 		Sfx.play(&"coin", 0.05)
 	GameState.add_coins(amount, true)
 	GameState.add_growth(value_mult)
+	GameState.goal_event("meals")
+	if trick_name != "":
+		GameState.goal_event("tricks")
+		GameState.goal_event("combo", combo + 1)
+		if trick_count >= 2:
+			GameState.goal_event("chain")
+		if trick_name.begins_with("Golden"):
+			GameState.goal_event("golden")
 	FloatingText.spawn(self, at, "+%d" % amount, Color("ffe27a"))
 
 
@@ -569,6 +577,7 @@ func _try_plant(spot: int) -> void:
 
 func _harvest(plant: Plant) -> Fruit:
 	var fruit := _add_fruit(Vector2.ZERO, plant.seed)
+	fruit.golden = plant.golden
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
 	Sfx.play(&"harvest", 0.12)

@@ -16,6 +16,10 @@ var growth := 0.0
 var fruit_progress := 0.0
 
 var _sway_time := randf() * TAU
+## Now and then a fruit grows golden: it pays 4x, but only as a trick shot.
+var golden := false
+const GOLDEN_CHANCE := 0.15
+const GOLD := Color("ffd54a")
 
 
 func is_ripe() -> bool:
@@ -29,6 +33,7 @@ func fruit_position() -> Vector2:
 
 func harvest() -> void:
 	fruit_progress = 0.0
+	golden = GameState.day_number >= 2 and randf() < GOLDEN_CHANCE
 	# A quick squash-and-stretch so the tap feels like it did something.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.25, 0.8), 0.08)
@@ -70,5 +75,14 @@ func _draw() -> void:
 		var tip := Vector2(sway, -height - 8)
 		if fruit_progress >= 1.0:
 			draw_circle(tip, r + 6 + sin(_sway_time * 4.0) * 2.0, Color(1, 0.9, 0.5, 0.35))
-		draw_circle(tip, r, seed.fruit_color)
+		draw_circle(tip, r, GOLD if golden else seed.fruit_color)
+		if golden:
+			_draw_sparkle(tip + Vector2(r * 0.6, -r * 0.7), 5.0 + sin(_sway_time * 5.0) * 2.0)
 		draw_circle(tip + Vector2(-r * 0.35, -r * 0.35), r * 0.3, Color(1, 1, 1, 0.6))
+
+
+## A four-point twinkle, used on golden fruit.
+func _draw_sparkle(at: Vector2, size: float) -> void:
+	var c := Color(1, 1, 0.85, 0.9)
+	draw_line(at - Vector2(size, 0), at + Vector2(size, 0), c, 2.0, true)
+	draw_line(at - Vector2(0, size), at + Vector2(0, size), c, 2.0, true)
