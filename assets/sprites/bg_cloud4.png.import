@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6btjoobjxrn8"
-path="res://.godot/imported/fi_body.png-a65134da3e74f5f723744ee2a6a209e4.ctex"
+uid="uid://ccu87rls3gdmy"
+path="res://.godot/imported/bg_cloud4.png-2f4fefb8c0366d854d7c970bd4d8811a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fi_body.png"
-dest_files=["res://.godot/imported/fi_body.png-a65134da3e74f5f723744ee2a6a209e4.ctex"]
+source_file="res://assets/sprites/bg_cloud4.png"
+dest_files=["res://.godot/imported/bg_cloud4.png-2f4fefb8c0366d854d7c970bd4d8811a.ctex"]
 
 [params]
 

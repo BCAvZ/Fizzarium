@@ -29,6 +29,8 @@ var _on_arrival := Callable()
 var _rain := 0.0
 var _dark := 0.0
 var _rain_drops: Array[Vector3] = []  # x, y, speed
+var _ripples: Array[Vector2] = []  # x on the surface, time it started
+const RIPPLE_LIFE := 1.4
 var _time := 0.0
 ## Fruit currently being dragged for a flick, and where the drag started.
 var _dragged: Fruit
@@ -52,6 +54,16 @@ var _bubble_timer := 0.0
 var _bubbles: Array[Vector4] = []
 var _ambient_bubble_timer := 0.0
 const BUBBLE_TEX := preload("res://assets/sprites/bubble_small.png")
+const SKY := {
+	"clouds": [preload("res://assets/sprites/bg_cloud1.png"), preload("res://assets/sprites/bg_cloud2.png"),
+			preload("res://assets/sprites/bg_cloud3.png"), preload("res://assets/sprites/bg_cloud4.png")],
+	"sun": preload("res://assets/sprites/bg_sun.png"),
+	"moon": preload("res://assets/sprites/bg_moon.png"),
+	"palm": preload("res://assets/sprites/bg_palm.png"),
+	"bush": preload("res://assets/sprites/bg_bush.png"),
+	"bush_alt": preload("res://assets/sprites/bg_bush_alt.png"),
+	"hills": preload("res://assets/sprites/bg_hills.png"),
+}
 const DECOR := {
 	"rock_a": preload("res://assets/sprites/rock_a.png"),
 	"rock_b": preload("res://assets/sprites/rock_b.png"),
@@ -103,9 +115,9 @@ func _process(delta: float) -> void:
 
 func _update_rain(delta: float) -> void:
 	var size := get_viewport_rect().size
-	var wanted := int(160 * _rain)
+	var wanted := int(240 * _rain)
 	while _rain_drops.size() < wanted:
-		_rain_drops.append(Vector3(randf() * size.x, randf() * -size.y, randf_range(700, 1000)))
+		_rain_drops.append(Vector3(randf() * size.x, randf() * -size.y, randf_range(480, 680)))
 	while _rain_drops.size() > wanted:
 		_rain_drops.pop_back()
 	for i in _rain_drops.size():
@@ -116,14 +128,42 @@ func _update_rain(delta: float) -> void:
 		var hits_glass := data.has_glass and not data.is_tank and absf(dx) < data.bowl_radius \
 				and absf(dx) > data.opening_width * 0.5 \
 				and d.y > bowl_center.y - _sq() * sqrt(data.bowl_radius ** 2 - dx * dx)
-		if d.y > size.y or hits_glass:
+		var surface := _water_surface_y()
+		var hits_water := d.y >= surface and d.y - d.z * delta < surface and is_in_water(Vector2(d.x, surface + 3.0))
+		if hits_water and _ripples.size() < 60:
+			# A soft ring where the drop lands, instead of falling through.
+			_ripples.append(Vector2(d.x, _time))
+		if d.y > size.y or hits_glass or hits_water:
 			d = Vector3(randf() * size.x, randf_range(-60, 0), d.z)
 		_rain_drops[i] = d
 
 
 ## Where Zzz sleeps: tucked under the big background leaf.
 func sleep_spot() -> Vector2:
-	return clamp_to_water(bowl_center + Vector2(-data.bowl_radius * 0.3, data.bowl_radius * 0.7 * _sq()), 30.0 * fish.size())
+	# Right under the middle of the leaf blade, clear of the sand.
+	var blade := _bed_leaf_blade_center()
+	var half_height := Fish.TEXTURE.get_height() * 0.5 * Fish.SPRITE_SCALE * fish.size()
+	return Vector2(blade.x, minf(blade.y + half_height + 6.0, floor_y() - half_height - 12.0))
+
+
+func floor_y() -> float:
+	return _floor_y()
+
+
+## The bed leaf grows from the floor on the left and arches over; its blade
+## sits high enough that a sleeping Zzz fits underneath.
+func _bed_leaf_base() -> Vector2:
+	return Vector2(bowl_center.x - data.bowl_radius * 0.62, _floor_y())
+
+
+func _bed_leaf_height() -> float:
+	var half_height := Fish.TEXTURE.get_height() * 0.5 * Fish.SPRITE_SCALE * fish.size()
+	return clampf(half_height * 2.0 + 70.0, 200.0, (_floor_y() - _water_surface_y()) * 0.8)
+
+
+func _bed_leaf_blade_center() -> Vector2:
+	# Underside of the blade's middle.
+	return _bed_leaf_base() + Vector2(130.0, -_bed_leaf_height() + 15.0 + 14.0)
 
 
 func _layout() -> void:
@@ -675,10 +715,13 @@ func _draw() -> void:
 		# With a high horizon, start further right so the sun clears the HUD.
 		var x0 := 0.06 if low > 200.0 and not data.is_tank else 0.3
 		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * maxf(low - 70.0, 30.0))
-		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
-		draw_circle(sun, 44, Color("ffe27a"))
+		draw_circle(sun, 62, Color(1, 0.9, 0.5, 0.25))
+		var sun_tex: Texture2D = SKY["sun"]
+		draw_texture(sun_tex, sun - sun_tex.get_size() / 2.0, Color(1, 0.93, 0.55))
 	else:
-		draw_circle(Vector2(size.x * 0.85, 90), 34, Color("f4f1d0"))
+		var moon_tex: Texture2D = SKY["moon"]
+		draw_texture(moon_tex, Vector2(size.x * 0.85, 90) - moon_tex.get_size() / 2.0)
+	_draw_scenery(size, horizon)
 
 	var r := data.bowl_radius
 	if data.is_tank:
@@ -730,37 +773,47 @@ func _draw() -> void:
 	# Rain streaks, plus little rings where drops hit the water surface.
 	var rain_color := Color(0.5, 0.62, 0.85, 0.6 * _rain).lerp(Color(0.85, 0.92, 1.0, 0.55 * _rain), _dark)
 	for d in _rain_drops:
-		draw_line(Vector2(d.x, d.y), Vector2(d.x - 3, d.y - 16), rain_color, 2.0)
-	if _rain > 0.05:
-		var surface := _water_surface_y()
-		for k in 5:
-			var t := fmod(_time * 0.9 + k * 0.37, 1.0)
-			var spread := data.opening_width * 0.45 if data.has_glass else data.bowl_radius * 0.8
-			var rx := bowl_center.x + sin(k * 12.9 + floor(_time * 0.9 + k * 0.37) * 7.1) * spread
-			draw_set_transform(Vector2(rx, surface), 0, Vector2(1, 0.3))
-			draw_arc(Vector2.ZERO, 6 + t * 26, 0, TAU, 24, Color(1, 1, 1, (1.0 - t) * 0.6 * _rain), 2.0)
-		draw_set_transform(Vector2.ZERO)
+		draw_line(Vector2(d.x, d.y), Vector2(d.x - 2, d.y - 22), rain_color, 1.5)
+	var surface := _water_surface_y()
+	var alive: Array[Vector2] = []
+	for rp in _ripples:
+		var t := (_time - rp.y) / RIPPLE_LIFE
+		if t >= 1.0:
+			continue
+		alive.append(rp)
+		draw_set_transform(Vector2(rp.x, surface + _wave(rp.x)), 0, Vector2(1, 0.28))
+		draw_arc(Vector2.ZERO, 4.0 + t * 30.0, 0, TAU, 24, Color(1, 1, 1, (1.0 - t) * 0.55), 2.0)
+		if t > 0.25:
+			draw_arc(Vector2.ZERO, t * 18.0, 0, TAU, 20, Color(1, 1, 1, (1.0 - t) * 0.35), 1.5)
+	draw_set_transform(Vector2.ZERO)
+	_ripples = alive
 
 
 ## A big background leaf on the left: Zzz's bed at night.
 func _draw_bed_leaf() -> void:
-	var base := Vector2(bowl_center.x - data.bowl_radius * 0.62, _floor_y())
-	var col := Color(0.2, 0.5, 0.35, 0.8)
+	var base := _bed_leaf_base()
+	var h := _bed_leaf_height()
+	var col := Color(0.2, 0.5, 0.35, 0.85)
+	# A stem rising from the sand with a gentle curve, then a broad blade
+	# reaching out to the right like a roof: Zzz's bedroom.
+	var sway := sin(_time * 0.7) * 4.0
 	var pts := PackedVector2Array()
-	# Stem up and arching over to the right, wide leaf blade on top.
 	for i in 13:
 		var t := i / 12.0
-		pts.append(base + Vector2(t * 170.0, -sin(t * PI * 0.8) * 200.0 - t * 30.0))
-	draw_polyline(pts, col, 7.0, true)
-	var tip := pts[pts.size() - 1]
+		pts.append(base + Vector2(sin(t * PI * 0.5) * 30.0 + sway * t, -h * t))
+	draw_polyline(pts, col, 8.0, true)
+	var start := base + Vector2(10.0 + sway, -h)
+	var end := base + Vector2(250.0 + sway * 1.5, -h + 30.0)
 	var blade := PackedVector2Array()
 	for i in 17:
 		var t := i / 16.0
-		blade.append(base + Vector2(40, -200).lerp(tip - base + Vector2(30, 10), t) + Vector2(0, -sin(t * PI) * 26.0))
+		blade.append(start.lerp(end, t) + Vector2(0, -sin(t * PI) * 30.0))
 	for i in range(16, -1, -1):
 		var t := i / 16.0
-		blade.append(base + Vector2(40, -200).lerp(tip - base + Vector2(30, 10), t) + Vector2(0, sin(t * PI) * 22.0))
-	draw_colored_polygon(blade, Color(0.25, 0.6, 0.4, 0.85))
+		blade.append(start.lerp(end, t) + Vector2(0, sin(t * PI) * 14.0))
+	draw_colored_polygon(blade, Color(0.25, 0.6, 0.4, 0.9))
+	# Midrib down the blade.
+	draw_line(start, end, Color(0.18, 0.45, 0.3, 0.9), 3.0, true)
 
 
 ## Reeds at both ends of the pond.
@@ -826,6 +879,44 @@ func _floor_polygon() -> PackedVector2Array:
 		return PackedVector2Array([Vector2(bowl_center.x - hw, _floor_y()), Vector2(bowl_center.x + hw, _floor_y()),
 				Vector2(bowl_center.x + hw, _tank_bottom()), Vector2(bowl_center.x - hw, _tank_bottom())])
 	return _circle_below(_floor_y())
+
+
+# --- Scenery ------------------------------------------------------------------
+
+## Drifting clouds for every world, plus palms and bushes on the beach and
+## rolling hills behind the pond. Kenney Background Elements (CC0).
+func _draw_scenery(size: Vector2, horizon: float) -> void:
+	var clouds: Array = SKY["clouds"]
+	for i in 5:
+		var tex: Texture2D = clouds[i % clouds.size()]
+		var speed := 6.0 + i * 3.0  # nearer clouds drift faster: parallax
+		var span := size.x + tex.get_width() * 2.0
+		var x := fposmod(i * 340.0 + _time * speed, span) - tex.get_width()
+		var y := 18.0 + (i * 53) % 90
+		var k := 0.55 + (i % 3) * 0.2
+		draw_texture_rect(tex, Rect2(x, y, tex.get_width() * k, tex.get_height() * k), false, Color(1, 1, 1, 0.85))
+	if not data.has_glass and not data.back_waves:
+		# Pond: soft hills along the horizon, behind everything else.
+		var hills: Texture2D = SKY["hills"]
+		var h := hills.get_height() * 0.45
+		var x0 := 0.0
+		while x0 < size.x:
+			draw_texture_rect(hills, Rect2(x0, horizon - h + 6.0, hills.get_width() * 0.45, h), false, Color(0.85, 1.0, 0.85, 0.9))
+			x0 += hills.get_width() * 0.45
+	if data.is_tank:
+		# Beach: a palm on each side of the tank, bushes in the sand.
+		var palm: Texture2D = SKY["palm"]
+		var sway := sin(_time * 0.8) * 0.02
+		for side in [-1.0, 1.0]:
+			var px: float = size.x * 0.5 + side * (data.bowl_radius + 45.0)
+			var base := Vector2(px, horizon + 40.0)
+			draw_set_transform_matrix(Transform2D(Vector2(side * -1.0 * 0.8, 0), Vector2(sway * 0.8, 0.8), base))
+			draw_texture(palm, Vector2(-palm.get_width() / 2.0, -palm.get_height()))
+			draw_set_transform(Vector2.ZERO)
+		var bush: Texture2D = SKY["bush"]
+		draw_texture(bush, Vector2(size.x * 0.5 - data.bowl_radius - 150.0, horizon + 20.0))
+		var bush2: Texture2D = SKY["bush_alt"]
+		draw_texture(bush2, Vector2(size.x * 0.5 + data.bowl_radius + 20.0, horizon + 110.0))
 
 
 # --- Tank and ocean drawing -----------------------------------------------------

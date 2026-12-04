@@ -78,7 +78,8 @@ func _draw_canvas() -> void:
 	canvas.draw_arc(Fish.MOUTH + Vector2(-8, -6), 12.0, deg_to_rad(10), deg_to_rad(120), 10, ink, 3.0, true)
 	canvas.draw_circle(Fish.EYE + Vector2(-10, 14), 6.0, Color(1, 0.6, 0.6, 0.6))
 	# Tiny Fi riding on top.
-	var fi_scale := s * 0.12
-	canvas.draw_set_transform(center + Vector2(-6 * s, -19 * s + bob), 0, Vector2(fi_scale, fi_scale))
-	canvas.draw_texture(Avatar.BODY, -Avatar.BODY.get_size() / 2.0)
+	var fi_scale := s * 0.07
+	var fi_tex: Texture2D = Avatar.FRAMES["jump"]
+	canvas.draw_set_transform(center + Vector2(-6 * s, -14 * s + bob), 0, Vector2(fi_scale, fi_scale))
+	canvas.draw_texture(fi_tex, Vector2(-fi_tex.get_width() / 2.0, -fi_tex.get_height()))
 	canvas.draw_set_transform(Vector2.ZERO)
