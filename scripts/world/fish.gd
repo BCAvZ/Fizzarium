@@ -97,6 +97,10 @@ func _process(delta: float) -> void:
 		var fruit := f as Fruit
 		if fruit and fruit.thrown and not fruit.is_queued_for_deletion() \
 				and position.distance_to(fruit.position) <= eat_distance():
+			# Bart's rule: a trick only counts if the fruit flies right into
+			# the mouth. Bumping Zzz's body makes it a plain meal.
+			if mouth_position().distance_to(fruit.position) > eat_distance() * 0.6:
+				fruit.trick_name = ""
 			_eat(fruit)
 	if _hunt_process(delta):
 		queue_redraw()
@@ -106,7 +110,7 @@ func _process(delta: float) -> void:
 	if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
 		_wander_timer = randf_range(2.0, 4.0)
 		var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius * Vector2(1.0, world.data.height_ratio)
-		_target = world.clamp_to_water(world.bowl_center + offset, 30.0 * size())
+		_target = _swim_space(world.bowl_center + offset)
 	var to_target := _target - position
 	var step := minf(speed * delta, to_target.length())
 	if to_target.length() > 0.5:
@@ -147,12 +151,13 @@ func _hunt_process(delta: float) -> bool:
 			return true
 		Hunt.DART:
 			_dart_velocity *= exp(-DART_DRAG * delta)
-			position = world.clamp_to_water(position + _dart_velocity * delta, 30.0 * size())
+			position = _swim_space(position + _dart_velocity * delta)
 			_face(_dart_velocity.x)
 			# Anything in reach of the mouth during the lunge is eaten.
 			for f in world.fruits_node.get_children():
 				var fruit := f as Fruit
 				if fruit and not fruit.is_queued_for_deletion() and can_reach(fruit.position):
+					fruit.trick_name = ""  # Zzz went and got it: plain meal
 					_eat(fruit)
 					_end_hunt(REST_TIME)
 					return true
@@ -167,6 +172,15 @@ func _hunt_process(delta: float) -> bool:
 				hunt = Hunt.NONE
 			return true
 	return false
+
+
+## Where Zzz may swim: in the water and never down in the sand. Half the
+## sprite's height plus a little gap stays clear of the floor.
+func _swim_space(p: Vector2) -> Vector2:
+	var q: Vector2 = world.clamp_to_water(p, 30.0 * size())
+	var half_height := TEXTURE.get_height() * 0.5 * SPRITE_SCALE * size()
+	q.y = minf(q.y, world.floor_y() - half_height - 12.0)
+	return q
 
 
 func _end_hunt(rest: float) -> void:

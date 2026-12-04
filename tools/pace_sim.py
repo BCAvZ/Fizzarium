@@ -5,7 +5,7 @@ HANDLE seconds per fruit (harvest + flick), and buys the cheapest upgrade each
 night. Real players are slower, so aim the total a bit under the target time.
 Keep the numbers in step with data/*.tres and GameState when tuning.
 """
-DAY, NIGHT, HANDLE = 20, 8, 4.0  # NIGHT: time spent in the shop
+DAY, NIGHT, HANDLE = 30, 8, 4.0  # NIGHT: time spent in the shop
 GROW, FRUIT, FEED, START_SPOTS, START_COINS = 6, 5, 12, 2, 25
 JUICY, FASTER = 1.15, 0.85  # per level, see GameState.feed_coins / grow_time
 # id, base cost, cost growth, max level (repeatables scale with world cost_mult)

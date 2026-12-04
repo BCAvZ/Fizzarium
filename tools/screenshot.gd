@@ -23,7 +23,7 @@ func _initialize() -> void:
 	gs.world_index = 0
 	gs.zzz_growth = 0.0
 	var world = main.get_node("World")
-	# Real days are 20 s; stretch them so the scripted steps below fit in
+	# Real days are 30 s; stretch them so the scripted steps below fit in
 	# one day. Restored for the day/night part.
 	var real_day: float = gs.balance.day_length_sec
 	gs.balance.day_length_sec = 600.0
@@ -65,16 +65,19 @@ func _initialize() -> void:
 	_tap(spots[1] + Vector2(0, -130))
 	await _wait(2.5)
 	var f2: Node2D = world.fruits_node.get_child(0)
+	# The 90% tank is wide: start the bank shot closer to the left glass.
+	f2.position.x = world.bowl_center.x - world.data.bowl_radius + 300.0
 	_press(f2.position)
-	_move(f2.position + Vector2(-215, -20))
-	_release(f2.position + Vector2(-215, -20))
-	for i in 60:
+	_move(f2.position + Vector2(-300, -20))
+	_release(f2.position + Vector2(-300, -20))
+	for i in 100:
 		await _wait(0.05)
 		if f2.trick_shot:
 			break
 	print("trick_shot flagged: ", f2.trick_shot)
 	_shot("8_bounced")
-	world.fish.position = f2.position
+	# Tricks only count when the fruit lands in the mouth, so line that up.
+	world.fish.position += f2.position - world.fish.mouth_position()
 	await _wait(0.3)
 	_shot("9_trick_shot")
 	print("coins at end: ", root.get_node("GameState").coins)
