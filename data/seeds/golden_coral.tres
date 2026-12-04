@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="SeedData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SeedData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/seed_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/plant_coral.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -13,3 +14,4 @@ fruit_color = Color(1, 0.8, 0.25, 1)
 leaf_color = Color(0.85, 0.45, 0.4, 1)
 fruit_radius = 17.0
 unlocked_by = &"seed_golden_coral"
+plant_texture = ExtResource("2")

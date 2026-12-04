@@ -1,78 +1,132 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/night_panel.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/ui/shop.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/skill_tree.gd" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+bg_color = Color(0.07, 0.09, 0.17, 0.95)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
 
 [node name="NightPanel" type="CanvasLayer"]
 layer = 5
 script = ExtResource("1")
 
 [node name="Panel" type="PanelContainer" parent="."]
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
+anchors_preset = 15
 anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -460.0
-offset_top = -300.0
-offset_right = -24.0
-offset_bottom = 300.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 150.0
+offset_right = -36.0
+offset_bottom = -16.0
+theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="Margin" type="MarginContainer" parent="Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
 
-[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+[node name="HBox" type="HBoxContainer" parent="Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 24
 
-[node name="Title" type="Label" parent="Panel/Margin/VBox"]
+[node name="Left" type="VBoxContainer" parent="Panel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Tree" type="Control" parent="Panel/Margin/HBox/Left"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 40
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="Right" type="VBoxContainer" parent="Panel/Margin/HBox"]
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
 text = "Night 1"
 horizontal_alignment = 1
 
-[node name="Summary" type="Label" parent="Panel/Margin/VBox"]
+[node name="Summary" type="Label" parent="Panel/Margin/HBox/Right"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Zzz is fast asleep."
+theme_override_font_sizes/font_size = 17
+text = "The fish is fast asleep."
+autowrap_mode = 3
+horizontal_alignment = 1
+modulate = Color(1, 1, 1, 0.8)
+
+[node name="CardIcon" type="TextureRect" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CardName" type="Label" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Upgrade"
+horizontal_alignment = 1
+
+[node name="CardLevel" type="Label" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.75)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Level 0/5"
+horizontal_alignment = 1
+
+[node name="CardDesc" type="Label" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 19
+text = "Description"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ShopTitle" type="Label" parent="Panel/Margin/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 28
-text = "Shop"
-
-[node name="ShopScroll" type="ScrollContainer" parent="Panel/Margin/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="ShopBox" type="VBoxContainer" parent="Panel/Margin/VBox/ShopScroll"]
+[node name="BuyButton" type="Button" parent="Panel/Margin/HBox/Right"]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
-script = ExtResource("2")
-
-[node name="LeapButton" type="Button" parent="Panel/Margin/VBox"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
+text = "Buy"
+
+[node name="ArrangeButton" type="Button" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 0.75, 0.82, 1)
+text = "Arrange trick toys"
+
+[node name="LeapButton" type="Button" parent="Panel/Margin/HBox/Right"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.6, 1, 0.75, 1)
 text = "Leap to the pond with Fi"
+autowrap_mode = 3
 
-[node name="SleepButton" type="Button" parent="Panel/Margin/VBox"]
+[node name="SleepButton" type="Button" parent="Panel/Margin/HBox/Right"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 26
 text = "Sleep until morning"

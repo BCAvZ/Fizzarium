@@ -12,13 +12,17 @@ Add the row in the same commit as the asset.
 
 | Asset / pack | Author | Source | Licence | Attribution required |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| Fish Pack: `assets/sprites/*.png` except `bg_*` named below (fish, seaweed, rocks, bubbles; cropped to content; the fish `zzz.png` is recoloured from blue to goldfish orange) | Kenney | https://kenney.nl/assets/fish-pack (fetched via the CC0 mirror github.com/shorepine/kenney) | CC0 1.0 | No |
+| New Platformer Pack: `assets/sprites/fi_*.png` (yellow character frames, Fi) | Kenney | https://kenney.nl/assets/new-platformer-pack (via github.com/shorepine/kenney) | CC0 1.0 | No |
+| Board Game Icons + Game Icons: `assets/icons/*.png` (skill tree icons; white silhouettes, tinted in game) | Kenney | https://kenney.nl/assets/board-game-icons and https://kenney.nl/assets/game-icons (via github.com/shorepine/kenney) | CC0 1.0 | No |
+| Background Elements Remastered: `assets/sprites/bg_cloud*`, `bg_sun`, `bg_moon`, `bg_palm`, `bg_bush*`, `bg_hills` (cropped/scaled) | Kenney | https://kenney.nl/assets/background-elements-remastered (via github.com/shorepine/kenney) | CC0 1.0 | No |
 
 ## Audio
 
 | Asset / pack | Author | Source | Licence | Attribution required |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| Interface Sounds: `assets/audio/kenney_*.wav` | Kenney | https://kenney.nl/assets/interface-sounds (WAV copies from github.com/Calinou/kenney-interface-sounds) | CC0 1.0 | No |
+| `gulp`, `trick_chime`, `bubble`, `swish`, `rain_loop`, `water_loop` | Fizzarium (synthesized by `tools/make_sounds.py`) | this repo | CC0 1.0 (our own) | No |
 
 ## Fonts
 

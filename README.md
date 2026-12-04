@@ -15,12 +15,13 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 9 of 13: Zzz grows up and leaps to the pond.
+All 13 planned steps are in: three worlds, the ending and free play, bubble-wand automation, Kenney art and sound, title screen, settings and credits. Next: playtest feedback and polish.
 
 ## Stack
 
 - **Godot 4.7.2** / GDScript, GL Compatibility renderer
 - **Android APK built by GitHub Actions** on every push and PR
+- **Web build on GitHub Pages** from `main`, playable in iPhone Safari: <https://bcavz.github.io/Fizzarium/play/> (one-time setup: Settings > Pages > Source: GitHub Actions)
 - **Local saves only** (`user://`), Steam Cloud for sync — no backend
 - **GodotSteam** (GDExtension) for achievements and Cloud, added later
 - **CC0 art and audio**, primarily [Kenney](https://kenney.nl)

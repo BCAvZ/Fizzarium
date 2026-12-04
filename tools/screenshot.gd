@@ -16,12 +16,17 @@ func _initialize() -> void:
 	gs.loaded_sections = {}
 	gs.upgrade_levels = {}
 	gs.coins = gs.balance.starting_coins
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
 	gs.world_index = 0
 	gs.zzz_growth = 0.0
 	var world = main.get_node("World")
+	# Real days are 30 s; stretch them so the scripted steps below fit in
+	# one day. Restored for the day/night part.
+	var real_day: float = gs.balance.day_length_sec
+	gs.balance.day_length_sec = 600.0
 	await _wait(0.5)
 	_shot("1_start")
 	var spots: PackedVector2Array = world.plant_spot_positions()
@@ -37,6 +42,8 @@ func _initialize() -> void:
 	await _wait(2.6 * 20.0)
 	Engine.time_scale = 1.0
 	_shot("3_ripe")
+	# Fi wanders while idle; start beside the plant so timing doesn't depend on luck.
+	world.avatar.position = world.floor_point(spots[0].x + 60.0)
 	_tap(spots[0] + Vector2(0, -130))  # tap the fruit at the top of plant 0
 	await _wait(2.5)
 	_shot("4_harvested")
@@ -54,29 +61,35 @@ func _initialize() -> void:
 	await _wait(3.0)
 	_shot("7_eaten_not_hungry")
 	print("coins after direct hit (fish full): ", root.get_node("GameState").coins)
+	world.fish.since_meal = -9999.0  # stays full so it won't snatch the next fruit
 	# Trick shot: harvest plant 2, flick it hard at the left glass, then
 	# move the fish onto the fruit once it has bounced.
+	world.avatar.position = world.floor_point(spots[1].x + 60.0)
 	_tap(spots[1] + Vector2(0, -130))
 	await _wait(2.5)
 	var f2: Node2D = world.fruits_node.get_child(0)
+	# The 90% tank is wide: start the bank shot closer to the left glass.
+	f2.position.x = world.bowl_center.x - world.data.bowl_radius + 300.0
 	_press(f2.position)
-	_move(f2.position + Vector2(-150, -20))
-	_release(f2.position + Vector2(-150, -20))
-	for i in 60:
+	_move(f2.position + Vector2(-300, -20))
+	_release(f2.position + Vector2(-300, -20))
+	for i in 100:
 		await _wait(0.05)
 		if f2.trick_shot:
 			break
 	print("trick_shot flagged: ", f2.trick_shot)
 	_shot("8_bounced")
-	world.fish.position = f2.position
+	# Tricks only count when the fruit lands in the mouth, so line that up.
+	world.fish.position += f2.position - world.fish.mouth_position()
 	await _wait(0.3)
 	_shot("9_trick_shot")
 	print("coins at end: ", root.get_node("GameState").coins)
 	# Day/night: jump to late afternoon, watch dusk, night, then morning.
-	gs.day_time = gs.balance.day_length_sec * 0.86
+	gs.balance.day_length_sec = real_day
+	gs.day_time = gs.day_length() * 0.86
 	await _wait(2.0)
 	_shot("10_dusk_rain")
-	await _wait(gs.balance.day_length_sec * 0.14 + 1.0)
+	await _wait(gs.day_length() * 0.14 + 1.0)
 	print("is_day after sunset: ", gs.is_day())
 	await _wait(6.0)
 	_shot("11_night")
@@ -93,10 +106,15 @@ func _initialize() -> void:
 	gs.upgrades_changed.emit()
 	await _wait(0.2)
 	_shot("11d_shop_all")
+	# The bubble wand would harvest the fruit this test taps by hand;
+	# tools/wand_test.gd covers it instead.
+	gs.upgrade_levels.erase("bubble_wand")
+	gs.upgrade_levels.erase("bubble_speed")
 	print("levels: ", gs.upgrade_levels, " spots: ", world.plant_spot_positions().size(), " feed: ", gs.feed_coins(), " coins: ", gs.coins)
 	main.get_node("NightPanel")._on_sleep()
 	await _wait(3.0)
 	_shot("12_morning")
+	gs.balance.day_length_sec = 600.0
 	print("day after sleep: ", gs.day_number, " zzz hungry: ", world.fish.is_hungry())
 	# Seeds: plant golden coral and bubble pod in the new spots.
 	gs.add_coins(100)

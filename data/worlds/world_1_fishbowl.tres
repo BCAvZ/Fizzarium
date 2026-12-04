@@ -4,4 +4,11 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Beach fishbowl"
+display_name = "Beach aquarium"
+is_tank = true
+bowl_radius = 576.0
+height_ratio = 0.46
+center_y = 0.5
+horizon = 0.55
+water_line = 0.1
+meals_to_leave = 1000.0

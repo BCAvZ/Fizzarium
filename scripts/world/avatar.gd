@@ -8,6 +8,15 @@ extends Node2D
 
 signal arrived
 
+## Fi is Kenney's yellow helmet buddy (New Platformer Pack, CC0).
+const FRAMES := {
+	"idle": preload("res://assets/sprites/fi_idle.png"),
+	"walk_a": preload("res://assets/sprites/fi_walk_a.png"),
+	"walk_b": preload("res://assets/sprites/fi_walk_b.png"),
+	"jump": preload("res://assets/sprites/fi_jump.png"),
+}
+const FRAME_SCALE := 0.5
+
 ## Seconds of no player input before Fi starts pottering around on their own.
 const IDLE_WANDER_MIN := 3.0
 const IDLE_WANDER_MAX := 6.0
@@ -17,13 +26,14 @@ const IDLE_WANDER_MAX := 6.0
 @export var size: float = 0.7
 ## Set by World; Fi uses it to pick spots to wander to between the plants.
 var world: Node2D
-@export var body_color: Color = Color("ff9f6b")
 
 var _target := Vector2.ZERO
 var _moving := false
 var _facing := 1.0
 var _time := 0.0
 var _hop := 0.0  # current hop height, animated by hop()
+## True during a jump-kick: legs swing into a kick pose.
+var _kicking := false
 var _idle_timer := randf_range(IDLE_WANDER_MIN, IDLE_WANDER_MAX)
 var _wandering := false
 
@@ -57,6 +67,17 @@ func hop() -> void:
 	tween.tween_property(self, "_hop", 0.0, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
+## The jump-kick: Fi leaps up to `height`, calls on_peak at the top (the
+## kick itself), then drops back down with a little squash on landing.
+func jump_kick(height: float, on_peak: Callable) -> void:
+	_kicking = true
+	var tween := create_tween()
+	tween.tween_property(self, "_hop", height, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(on_peak)
+	tween.tween_property(self, "_hop", 0.0, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(func(): _kicking = false)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if not _moving and world:
@@ -82,23 +103,19 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing * size, size))
-	var ink := Color("2b2b3a")
-	# Legs: swing back and forth while walking, stand still otherwise.
-	var swing := sin(_time * 14.0) * 7.0 if _moving else 0.0
-	var hip := Vector2(0, -16)
-	for side in [-1.0, 1.0]:
-		var foot := Vector2(side * 4.0 + swing * side, 0)
-		draw_line(hip + Vector2(side * 4.0, 0), foot, ink, 3.0, true)
-		draw_line(foot, foot + Vector2(6, 0), ink, 3.0, true)
-	var bob := sin(_time * (14.0 if _moving else 2.5)) * (1.5 if _moving else 1.0)
-	var c := Vector2(0, -30 + bob)
-	# Tail fin, body, head fin
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-12, 0), c + Vector2(-24, -9), c + Vector2(-24, 9)]), body_color.darkened(0.15))
-	draw_circle(c, 15, body_color)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -14), c + Vector2(4, -23), c + Vector2(7, -13)]), body_color.darkened(0.15))
-	# Eye, cheek, smile
-	draw_circle(c + Vector2(6, -4), 4.5, Color.WHITE)
-	draw_circle(c + Vector2(7, -4), 2.5, ink)
-	draw_circle(c + Vector2(9, 5), 3.5, Color(1, 0.6, 0.6, 0.6))
-	draw_arc(c + Vector2(8, 2), 3.5, deg_to_rad(20), deg_to_rad(120), 6, ink, 1.5, true)
+	# Pick the frame: in the air -> jump, walking -> alternate two steps
+	# (8 steps a second), otherwise idle with a slow breathing bob.
+	var frame: Texture2D = FRAMES["idle"]
+	var squash := Vector2.ONE
+	if _hop > 4.0 or _kicking:
+		frame = FRAMES["jump"]
+	elif _moving:
+		frame = FRAMES["walk_a"] if int(_time * 8.0) % 2 == 0 else FRAMES["walk_b"]
+	else:
+		var breath := sin(_time * 2.5) * 0.02
+		squash = Vector2(1.0 - breath, 1.0 + breath)
+	var k := size * FRAME_SCALE
+	draw_set_transform(Vector2(0, -_hop), 0, Vector2(_facing * k, k) * squash)
+	# Frames are 256 px with the feet on the bottom edge, so (−128, −256)
+	# puts Fi's feet on the node's origin, which sits on the floor.
+	draw_texture(frame, Vector2(-frame.get_width() / 2.0, -frame.get_height()))

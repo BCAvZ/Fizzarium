@@ -1,0 +1,72 @@
+extends SceneTree
+## Dev tool: hold on a ripe plant, swipe, and check Fi kicks the fruit off.
+## Run: xvfb-run godot --path . --rendering-driver opengl3 --script res://tools/kick_test.gd -- <out_dir>
+
+var out := "/tmp"
+
+
+func _initialize() -> void:
+	if OS.get_cmdline_user_args().size() > 0:
+		out = OS.get_cmdline_user_args()[0]
+	var gs := root.get_node("GameState")
+	DirAccess.remove_absolute(gs.SAVE_PATH)
+	gs.loaded_sections = {}
+	gs.upgrade_levels = {}
+	gs.world_index = 0
+	gs.day_time = 0.0
+	gs.balance.day_length_sec = 600.0
+	load("res://scripts/ui/menu.gd").show_title = false
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	current_scene = main
+	await _wait(0.3)
+	var world = main.get_node("World")
+	world.fish.since_meal = -9999.0
+	world.fish.set_process(false)
+	world._try_plant(0)
+	var plant = world.plants[0]
+	plant.growth = 1.0
+	plant.fruit_progress = 1.0
+	await _wait(0.2)
+	var fruit_at: Vector2 = plant.fruit_position()
+	_mouse(fruit_at, true)
+	await _wait(0.5)
+	_motion(fruit_at + Vector2(-120, -90))
+	await _wait(0.4)
+	_shot("kick_1_charging")
+	print("charge after 0.9 s: %.2f" % world.kick_charge())
+	_mouse(fruit_at + Vector2(-120, -90), false)
+	for i in 60:
+		await _wait(0.05)
+		if world.fruits_node.get_child_count() > 0:
+			break
+	await _wait(0.15)
+	_shot("kick_2_kicked")
+	var kicked = world.fruits_node.get_child(0) if world.fruits_node.get_child_count() > 0 else null
+	print("kicked: ", kicked != null, " thrown: ", kicked.thrown if kicked else false, " velocity: ", kicked.velocity if kicked else Vector2.ZERO)
+	print("plant ripe after kick: ", plant.is_ripe())
+	quit()
+
+
+func _mouse(at: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+
+
+func _motion(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+
+
+func _wait(sec: float) -> void:
+	await create_timer(sec).timeout
+
+
+func _shot(name: String) -> void:
+	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])

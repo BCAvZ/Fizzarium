@@ -17,6 +17,11 @@ signal seed_selected(seed: SeedData)
 signal growth_changed(fraction: float)
 ## The night panel asks the world to play the leap to the next world.
 signal leap_requested
+signal ending_requested
+## Today's goal moved forward (or a new one was picked).
+signal goal_changed
+## Today's goal was reached; the reward is already added.
+signal goal_completed(reward: int)
 
 enum Phase { DAY, NIGHT }
 
@@ -30,12 +35,19 @@ var balance: Balance = preload(BALANCE_PATH)
 ## All shop upgrades, in shop order.
 var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/more_spots.tres"),
+	preload("res://data/upgrades/longer_days.tres"),
 	preload("res://data/upgrades/faster_growth.tres"),
 	preload("res://data/upgrades/juicier_fruit.tres"),
 	preload("res://data/upgrades/seed_bubble_pod.tres"),
 	preload("res://data/upgrades/kick_boots.tres"),
 	preload("res://data/upgrades/seed_golden_coral.tres"),
 	preload("res://data/upgrades/shell_basket.tres"),
+	preload("res://data/upgrades/bubble_wand.tres"),
+	preload("res://data/upgrades/bubble_speed.tres"),
+	preload("res://data/upgrades/trick_shells.tres"),
+	preload("res://data/upgrades/trick_ring.tres"),
+	preload("res://data/upgrades/trick_star.tres"),
+	preload("res://data/upgrades/trick_showman.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),
@@ -46,7 +58,10 @@ var seed_list: Array[SeedData] = [
 var worlds: Array[WorldData] = [
 	preload("res://data/worlds/world_1_fishbowl.tres"),
 	preload("res://data/worlds/world_2_pond.tres"),
+	preload("res://data/worlds/world_3_ocean.tres"),
 ]
+## True once the player has seen the ending; after that it's free play.
+var finished := false
 var world_index := 0
 ## Zzz's growth in the current world, in value-weighted meals.
 var zzz_growth := 0.0
@@ -67,10 +82,23 @@ var earned_today := 0
 ## their section from here in their own _ready().
 var loaded_sections: Dictionary = {}
 
+## One small goal per day, for something to aim at besides "feed the fish".
+## kind: what counts, target: how many, progress, done.
+var goal: Dictionary = {}
+const GOALS := [
+	{"kind": "tricks", "text": "Land %d trick shots", "targets": [2, 3, 5]},
+	{"kind": "meals", "text": "Feed the fish %d times", "targets": [6, 10, 14]},
+	{"kind": "combo", "text": "Reach a x%d combo", "targets": [3, 4, 5]},
+	{"kind": "chain", "text": "Pull off a Double trick", "targets": [1, 1, 1]},
+	{"kind": "golden", "text": "Trick-shot a golden fruit", "targets": [1, 1, 1]},
+]
+
 
 func _ready() -> void:
 	coins = balance.starting_coins
 	_load_game()
+	if goal.is_empty():
+		new_goal()
 	var timer := Timer.new()
 	timer.wait_time = AUTOSAVE_SEC
 	timer.autostart = true
@@ -90,8 +118,8 @@ func _process(delta: float) -> void:
 	if phase != Phase.DAY:
 		return
 	day_time += delta
-	if day_time >= balance.day_length_sec:
-		day_time = balance.day_length_sec
+	if day_time >= day_length():
+		day_time = day_length()
 		phase = Phase.NIGHT
 		phase_changed.emit(false)
 		save_game()
@@ -103,7 +131,7 @@ func is_day() -> bool:
 
 ## 0 at sunrise, 1 at sunset.
 func day_progress() -> float:
-	return day_time / balance.day_length_sec
+	return day_time / day_length()
 
 
 ## Called from the night screen: sleep and start the next day.
@@ -111,19 +139,71 @@ func start_next_day() -> void:
 	day_number += 1
 	day_time = 0.0
 	earned_today = 0
+	new_goal()
 	phase = Phase.DAY
 	phase_changed.emit(true)
 	save_game()
+
+
+## Picks today's goal. Day 1 is always the gentle "feed" goal; later days
+## rotate, and the targets step up with each world.
+func new_goal() -> void:
+	var options := GOALS.duplicate()
+	if day_number <= 1:
+		options = [GOALS[1]]
+	elif day_number < 4:
+		options = options.filter(func(g): return g.kind != "golden" and g.kind != "chain")
+	var g: Dictionary = options[(day_number * 7 + world_index * 3) % options.size()]
+	var target: int = g.targets[mini(world_index, 2)]
+	goal = {"kind": g.kind, "target": target, "progress": 0, "done": false,
+			"text": g.text % target if "%d" in g.text else g.text}
+	goal_changed.emit()
+
+
+## Gameplay reports what happened; counts and "best so far" kinds differ.
+func goal_event(kind: String, value := 1) -> void:
+	if goal.is_empty() or goal.done or goal.kind != kind:
+		return
+	if kind == "combo":
+		goal.progress = maxi(goal.progress, value)
+	else:
+		goal.progress += value
+	if goal.progress >= goal.target:
+		goal.progress = goal.target
+		goal.done = true
+		var reward := feed_coins() * 10
+		add_coins(reward, true)
+		goal_completed.emit(reward)
+	goal_changed.emit()
+
+
+func goal_text() -> String:
+	if goal.is_empty():
+		return ""
+	if goal.done:
+		return "Goal done: %s" % goal.text
+	if goal.target > 1:
+		return "Goal: %s  (%d/%d)" % [goal.text, goal.progress, goal.target]
+	return "Goal: %s" % goal.text
 
 
 func level_of(id: StringName) -> int:
 	return int(upgrade_levels.get(String(id), 0))
 
 
+## Price of the next level. Repeatable upgrades scale with the world's prices,
+## so coins stay meaningful after the leap; one-time unlocks keep their price.
+func upgrade_cost(up: UpgradeData) -> int:
+	var cost := up.cost_at(level_of(up.id))
+	if up.max_level > 1:
+		cost = int(round(cost * current_world().cost_mult))
+	return cost
+
+
 ## Buys the next level if affordable. Returns true on success.
 func buy_upgrade(up: UpgradeData) -> bool:
 	var level := level_of(up.id)
-	if level >= up.max_level or not spend_coins(up.cost_at(level)):
+	if level >= up.max_level or not is_available(up) or not spend_coins(upgrade_cost(up)):
 		return false
 	upgrade_levels[String(up.id)] = level + 1
 	upgrades_changed.emit()
@@ -138,6 +218,11 @@ func current_world() -> WorldData:
 ## 0..1 progress toward leaving the current world.
 func growth_fraction() -> float:
 	return clampf(zzz_growth / current_world().meals_to_leave, 0.0, 1.0)
+
+
+## Zzz is fully grown in the ocean and the ending hasn't been shown yet.
+func can_finish() -> bool:
+	return growth_fraction() >= 1.0 and world_index + 1 >= worlds.size() and not finished
 
 
 func can_leap() -> bool:
@@ -170,6 +255,22 @@ func seed_cost(sd: SeedData) -> int:
 
 func has(id: StringName) -> bool:
 	return level_of(id) > 0
+
+
+## Seconds of daylight: short by default, "Longer days" adds 5 s a level so
+## each day earns more before the shop opens.
+func day_length() -> float:
+	return balance.day_length_sec + 5.0 * level_of(&"longer_days")
+
+
+## Whether this upgrade can be bought yet (its prerequisite is owned).
+func is_available(up: UpgradeData) -> bool:
+	return up.requires == &"" or has(up.requires)
+
+
+## Seconds between bubble-wand deliveries: 3 s, 20% quicker per level.
+func bubble_interval() -> float:
+	return 3.0 * pow(0.8, level_of(&"bubble_speed"))
 
 
 func unlocked_seeds() -> Array[SeedData]:
@@ -208,7 +309,7 @@ func fruit_time() -> float:
 
 
 func feed_coins() -> int:
-	return int(round(balance.coins_per_feed * pow(1.25, level_of(&"juicier_fruit")) * current_world().value_mult))
+	return int(round(balance.coins_per_feed * pow(1.15, level_of(&"juicier_fruit")) * current_world().value_mult))
 
 
 func add_coins(amount: int, earned := false) -> void:
@@ -235,7 +336,8 @@ func save_game() -> void:
 		"version": SAVE_VERSION, "coins": coins, "sections": sections,
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
 		"earned_today": earned_today, "upgrades": upgrade_levels,
-		"world": world_index, "zzz_growth": zzz_growth,
+		"world": world_index, "zzz_growth": zzz_growth, "finished": finished,
+		"goal": goal,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -262,6 +364,8 @@ func reset_game() -> void:
 	selected_seed = seed_list[0]
 	world_index = 0
 	zzz_growth = 0.0
+	finished = false
+	new_goal()
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
 
@@ -281,8 +385,13 @@ func _load_game() -> void:
 	upgrade_levels = parsed.get("upgrades", {})
 	world_index = int(parsed.get("world", 0))
 	zzz_growth = float(parsed.get("zzz_growth", 0.0))
+	finished = bool(parsed.get("finished", false))
 	day_number = int(parsed.get("day", 1))
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
 	earned_today = int(parsed.get("earned_today", 0))
+	goal = parsed.get("goal", {})
+	if not goal.is_empty():
+		goal.target = int(goal.target)  # JSON numbers load as floats
+		goal.progress = int(goal.progress)
 	loaded_sections = parsed.get("sections", {})

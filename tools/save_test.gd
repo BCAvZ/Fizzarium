@@ -10,6 +10,7 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(gs.SAVE_PATH)
 		gs.loaded_sections = {}
 		gs.coins = 25
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world = main.get_node("World")

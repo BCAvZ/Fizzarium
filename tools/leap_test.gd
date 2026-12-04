@@ -14,6 +14,7 @@ func _initialize() -> void:
 	gs.upgrade_levels = {"more_spots": 3}
 	gs.world_index = 0
 	gs.coins = 500
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main  # so reload_current_scene() works from a --script run
@@ -23,7 +24,7 @@ func _initialize() -> void:
 	await _wait(0.3)
 	_shot("1_half_grown")
 	gs.add_growth(gs.current_world().meals_to_leave)
-	gs.day_time = gs.balance.day_length_sec
+	gs.day_time = gs.day_length()
 	await _wait(4.0)
 	_shot("2_night_leap_button")
 	print("can_leap: ", gs.can_leap())

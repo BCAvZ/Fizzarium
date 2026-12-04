@@ -15,6 +15,7 @@
 - **Sound notes (step 12):** trick shots need a satisfying chime ("bing bong"); slow coral play should feel peaceful.
 - **One coin.** Shop opens only at night. Night = rain and darkness, the fish hides under a background leaf and sleeps. Morning = rain stops, sun out, fish is hungry and looks for food.
 - **World change:** Zzz grows with every meal (weighted by fruit value; HUD bar). When full, the night panel offers "Leap to the pond with Fi": Zzz swims to Fi, Fi climbs on, Zzz leaps out of the opening. **Coins, seeds, tools and upgrades carry over; the new world starts empty** with more spots, 3x fruit value and 3x seed prices (Bart, 2026-12-04).
+- **Ocean and ending:** world 3 is the ocean (12+ spots, 9x value/prices). When Zzz is fully grown there, the night panel offers "Celebrate with Zzz and Fi": a thank-you screen with fireworks and a happy Zzz carrying Fi, then endless free play.
 - Godot **4.7.2**, GL Compatibility renderer (runs on the widest range of phones).
 
 ## Design pillars (why this genre, why this game)
@@ -56,6 +57,26 @@ Explicitly *not* a fire/burning theme (avoids reading as a reskin of the referen
 Rather than a separate harsh reset layered on top, **each day *is* a light prestige cycle**: earn → cash in → upgrade → repeat, with the pond itself standing as visible long-term progress. This satisfies the "replayability via prestige" pillar without a second, harsher system for v1.
 
 A bigger optional reset (empty the pond for a permanent multiplier + unlock new species) is a natural **post-v1 extension**, once there's enough accumulated progression to make resetting meaningful — not required to ship the first escalation phase.
+
+## Pacing (re-tuned 2026-12-04 after playtest 2)
+
+Days are 20 s (Bart's pick); "Longer days" adds 5 s per level (8 levels). Plants
+grow in 6 s and fruit in 5 s, Zzz is hungry again 2 s after a meal, and the bubble
+wand blows every 3 s. `python3 tools/pace_sim.py` (idealized: 4 s per fruit, 8 s in
+the shop each night) reports bowl 26 / pond 25 / ocean 50 = 101 min. Meals to leave:
+1000 / 8000 / 20000. Coins still pile up in the pond and ocean once everything is
+maxed; more coin sinks are a known gap.
+
+World 1 is now a rectangular aquarium on the beach (about 80% of the screen, whole
+top open): `is_tank` in WorldData switches the geometry from ellipse to rectangle.
+
+## Automation (step 11)
+
+Bubble wand (400, one-time): by day, the ripe fruit nearest Zzz is blown into a
+bubble every 3 s and floats over to be eaten (normal pay, never a trick shot).
+Bigger bubbles (300 × 1.9 per level, 8 levels, shown once the wand is owned):
+20% more often per level. At night bubbles pop. Flicking still pays trick bonuses,
+so the wand keeps things ticking without replacing play.
 
 ## Explicitly deferred
 - Full prestige/reset-for-multiplier system (post-v1)
