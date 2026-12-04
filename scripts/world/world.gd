@@ -9,7 +9,7 @@ extends Node2D
 
 ## How close (px, horizontally) a tap must be to a plant spot to count.
 ## Generous on purpose: fingers are fat.
-const SPOT_TAP_RADIUS := 26.0
+const SPOT_TAP_RADIUS := 42.0  # thumb-sized
 
 @onready var avatar: Avatar = $Avatar
 @onready var tap_marker: Node2D = $TapMarker
@@ -268,6 +268,7 @@ func _update_fx() -> void:
 	m.set_shader_parameter("deep_color", data.water_color.darkened(0.7))
 	_grade.size = get_viewport_rect().size
 	_grade.visible = not in_3d
+	_fx.visible = not in_3d
 	var p := GameState.day_progress()
 	var warm := clampf((p - 0.72) / 0.12, 0.0, 1.0) * (1.0 - _dark) if GameState.is_day() else 0.0
 	(_grade.material as ShaderMaterial).set_shader_parameter("warmth", warm)
@@ -984,7 +985,10 @@ func _draw_play_plane() -> void:
 		# Pond: a muddy bank around the dip in the ground.
 		draw_colored_polygon(_circle_below(ground_y() - 4.0, r + 26.0), data.bank_color)
 
-	draw_colored_polygon(_water_polygon(), data.water_color)
+	# In 3D the stage's water volume carries the colour; a flat sheet of
+	# water in the middle of the glass box looked odd.
+	if not in_3d:
+		draw_colored_polygon(_water_polygon(), data.water_color)
 	if data.back_waves:
 		_draw_back_waves()
 	_draw_bed_leaf()

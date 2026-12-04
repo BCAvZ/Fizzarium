@@ -96,6 +96,14 @@ func screen_to_world(at: Vector2) -> Vector2:
 	var dir := camera.project_ray_normal(at)
 	if absf(dir.z) < 0.0001:
 		return world.bowl_center
+	# A tap on the sand in front of the play plane means "that spot on the
+	# floor": that's where people tap to plant or walk.
+	var sand := to_3d(Vector2(0, world.floor_y())).y
+	if dir.y < -0.0001:
+		var ts := (sand - from.y) / dir.y
+		var hit := from + dir * ts
+		if ts > 0.0 and hit.z > 0.0 and hit.z < TANK_DEPTH * 0.5 + 0.3:
+			return to_2d(Vector3(hit.x, sand, 0))
 	var t := -from.z / dir.z
 	return to_2d(from + dir * t)
 
@@ -214,14 +222,15 @@ func _build_tank() -> void:
 	# Water: a light tint on the front and the surface (the play plane
 	# carries the real water colour and light shafts), a deeper back wall.
 	var wc: Color = world.data.water_color
-	var back := _mat(Color(wc.darkened(0.25), 0.85), 0.3)
+	var back := _mat(Color(wc.darkened(0.15), 1.0), 0.3)
+	back.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	back.render_priority = -1
 	_pane(Vector2(hw * 2.0, top - sand), Vector3(0, (top + sand) * 0.5, -hd + 0.01), 0.0, back)
-	var front := _mat(Color(wc.lightened(0.1), 0.16), 0.1)
+	var front := _mat(Color(wc, 0.15), 0.1)
 	front.render_priority = 1
 	_pane(Vector2(hw * 2.0, surface - sand), Vector3(0, (surface + sand) * 0.5, hd - 0.01), 0.0, front)
 	for side in [-1.0, 1.0]:
-		var sm := _mat(Color(wc, 0.35), 0.1)
+		var sm := _mat(Color(wc, 0.5), 0.1)
 		sm.render_priority = 1
 		_pane(Vector2(TANK_DEPTH, surface - sand), Vector3(side * (hw - 0.01), (surface + sand) * 0.5, 0), PI * 0.5, sm)
 	var top_m := _mat(Color(wc.lightened(0.35), 0.3), 0.05)
@@ -239,10 +248,10 @@ func _build_tank() -> void:
 	var frame := _mat(Color(0.16, 0.36, 0.42), 0.5)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_box(Vector3(0.1, top - bottom, 0.1), Vector3(sx * hw, (top + bottom) * 0.5, sz * hd), frame)
-		_box(Vector3(0.08, 0.06, TANK_DEPTH), Vector3(sx * hw, top, 0), frame)
+			_box(Vector3(0.1, top - bottom, 0.1), Vector3(sx * hw, (top + bottom) * 0.5, sz * hd), frame, false)
+		_box(Vector3(0.08, 0.06, TANK_DEPTH), Vector3(sx * hw, top, 0), frame, false)
 	for sz in [-1.0, 1.0]:
-		_box(Vector3(hw * 2.0, 0.06, 0.08), Vector3(0, top, sz * hd), frame)
+		_box(Vector3(hw * 2.0, 0.06, 0.08), Vector3(0, top, sz * hd), frame, false)
 	_box(Vector3(hw * 2.0 + 0.3, 0.24, TANK_DEPTH + 0.3), Vector3(0, bottom - 0.12, 0), frame)
 	# A highlight streak on the front glass.
 	var shine := _mat(Color(1, 1, 1, 0.22), 0.0)
@@ -361,13 +370,15 @@ func _place_camera(x: float) -> void:
 	var aspect := vs.x / vs.y
 	var hw: float = world.data.bowl_radius * PX + 0.3
 	var half_h := deg_to_rad(camera.fov * 0.5)
-	var dist := hw / 0.84 / (tan(half_h) * aspect)
+	var dist := hw / 0.9 / (tan(half_h) * aspect)
 	var top := to_3d(Vector2(0, world._tank_top())).y
 	var bottom := to_3d(Vector2(0, world._tank_bottom())).y
 	var mid := (top + bottom) * 0.5
 	dist = maxf(dist, (top - bottom) * 0.5 / 0.78 / tan(half_h))
-	camera.position = Vector3(x, mid + dist * 0.3, TANK_DEPTH * 0.5 + dist)
-	camera.look_at(Vector3(x * 0.6, mid - 0.3, 0))
+	# Nearly straight on: a steep tilt squashes swipes and makes the flat
+	# play plane read as a sheet inside the box.
+	camera.position = Vector3(x, mid + dist * 0.1, TANK_DEPTH * 0.5 + dist)
+	camera.look_at(Vector3(x * 0.8, mid - 0.05, 0))
 
 
 # --- Every frame ----------------------------------------------------------------
@@ -378,9 +389,13 @@ func _process(delta: float) -> void:
 	_time += delta
 	# The camera drifts after Fi: a slow follow that keeps the tank framed
 	# but makes the world feel bigger than the screen.
-	var fi_x: float = to_3d(world.avatar.position).x
-	var want := clampf(fi_x * 0.22, -1.4, 1.4) + sin(_time * 0.21) * 0.15
-	_cam_x = lerpf(_cam_x, want, 1.0 - exp(-1.5 * delta))
+	# It holds still while you aim or Fi kicks: a moving camera would shift
+	# the swipe under your finger.
+	var busy: bool = world._dragged != null or world._kick_plant != null or world.avatar._kicking or world.props.arranging
+	if not busy:
+		var fi_x: float = to_3d(world.avatar.position).x
+		var want := clampf(fi_x * 0.12, -0.8, 0.8)
+		_cam_x = lerpf(_cam_x, want, 1.0 - exp(-1.0 * delta))
 	_place_camera(_cam_x)
 	_update_light()
 	for i in _clouds.size():
