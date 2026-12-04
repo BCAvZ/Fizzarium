@@ -1,5 +1,5 @@
 # Builds the Web (HTML5) version and publishes it to GitHub Pages.
-# Game: https://bcavz.github.io/fizzarium/play/  (works in iPhone Safari)
+# Game: https://bcavz.github.io/Fizzarium/play/  (works in iPhone Safari)
 # The rest of docs/ (e.g. the privacy policy) is published at the site root.
 # One-time setup: Settings > Pages > Source: "GitHub Actions".
 name: Web build
