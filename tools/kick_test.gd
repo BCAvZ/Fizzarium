@@ -40,7 +40,10 @@ func _initialize() -> void:
 		await _wait(0.05)
 		if world.fruits_node.get_child_count() > 0:
 			break
-	await _wait(0.15)
+	# A few frames right after contact show the flash, streaks and flip.
+	for i in 6:
+		_shot("kick_2_seq_%d" % i)
+		await _wait(0.05)
 	_shot("kick_2_kicked")
 	var kicked = world.fruits_node.get_child(0) if world.fruits_node.get_child_count() > 0 else null
 	print("kicked: ", kicked != null, " thrown: ", kicked.thrown if kicked else false, " velocity: ", kicked.velocity if kicked else Vector2.ZERO)

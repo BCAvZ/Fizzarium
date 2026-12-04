@@ -130,8 +130,82 @@ func _process(delta: float) -> void:
 		_update_kick_aim()  # the line grows as the charge builds
 	Sfx.set_rain(_rain)
 	_update_fx()
+	_update_juice(delta)
 	_glow_layer.queue_redraw()
 	queue_redraw()
+
+
+# --- Juice: impacts, dust, shake, hit-stop ------------------------------------
+
+## Short-lived effects drawn above everything in the world: kind, pos, age, dir.
+var _effects: Array[Dictionary] = []
+var _overlay: Node2D
+var _shake := 0.0
+const SHAKE_TIME := 0.18
+
+
+## The kick connects: flash ring, a burst of streaks along the kick, a tiny
+## screen shake and a hit-stop (the world freezes for a blink). Freezing for
+## ~60 ms is what makes hits in games feel solid.
+func _kick_impact(at: Vector2, v: Vector2) -> void:
+	var power := clampf(v.length() / FLICK_MAX_SPEED, 0.3, 1.0)
+	_effects.append({"kind": "ring", "pos": at, "age": 0.0, "dir": v.normalized(), "power": power})
+	_effects.append({"kind": "streaks", "pos": at, "age": 0.0, "dir": v.normalized(), "power": power})
+	_shake = SHAKE_TIME * power
+	Sfx.play(&"plant", 0.05, 2.0, 0.7)  # low thump under the swish
+	if Engine.time_scale == 1.0:
+		Engine.time_scale = 0.05
+		get_tree().create_timer(0.06 * power, true, false, true).timeout.connect(func():
+			Engine.time_scale = 1.0)
+
+
+func _on_fi_landed() -> void:
+	_effects.append({"kind": "dust", "pos": avatar.position, "age": 0.0, "dir": Vector2.ZERO, "power": 1.0})
+
+
+func _update_juice(delta: float) -> void:
+	for e in _effects:
+		e.age += delta
+	_effects = _effects.filter(func(e): return e.age < 0.5)
+	if _shake > 0.0:
+		_shake -= delta
+		var mag := 7.0 * maxf(_shake, 0.0) / SHAKE_TIME
+		position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * mag
+	elif position != Vector2.ZERO:
+		position = Vector2.ZERO
+	# Plants bend when Fi walks through them or a fast fruit brushes past.
+	for i in plants:
+		var p: Plant = plants[i]
+		var top := p.position.y - Plant.MAX_HEIGHT * p.growth
+		if avatar._moving and absf(avatar.position.x - p.position.x) < 22.0:
+			p.poke(avatar._facing * 500.0 * delta)
+		for f in fruits_node.get_children():
+			if f.velocity.length() > 150.0 and absf(f.position.x - p.position.x) < 20.0 and f.position.y > top and f.position.y < p.position.y:
+				p.poke(f.velocity.x * 3.0 * delta)
+	_overlay.queue_redraw()
+
+
+func _draw_overlay() -> void:
+	for e in _effects:
+		var t: float = e.age / 0.5
+		var pos: Vector2 = e.pos
+		match e.kind:
+			"ring":
+				var r: float = lerpf(10.0, 70.0 * e.power, sqrt(t))
+				_overlay.draw_circle(pos, r * 0.6, Color(1, 1, 0.9, 0.35 * (1.0 - t)))
+				_overlay.draw_arc(pos, r, 0, TAU, 32, Color(1, 1, 1, 0.9 * (1.0 - t)), 4.0 * (1.0 - t) + 1.0, true)
+			"streaks":
+				var dir: Vector2 = e.dir
+				for k in 7:
+					var a := dir.angle() + PI + (k - 3) * 0.32  # fan out behind the kick
+					var d := Vector2(cos(a), sin(a))
+					var r0: float = 14.0 + t * 60.0 * e.power
+					_overlay.draw_line(pos + d * r0, pos + d * (r0 + 18.0 * (1.0 - t)), Color("ffe27a", 1.0 - t), 3.0, true)
+			"dust":
+				for k in 6:
+					var side := -1.0 if k % 2 == 0 else 1.0
+					var off := Vector2(side * (8.0 + t * 40.0 * (1.0 + k * 0.2)), -t * 14.0 - k * 2.0)
+					_overlay.draw_circle(pos + off, 5.0 + t * 6.0, Color(0.95, 0.88, 0.7, 0.6 * (1.0 - t)))
 
 
 func _setup_fx() -> void:
@@ -156,6 +230,11 @@ func _setup_fx() -> void:
 	_grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grade.z_index = 50
 	add_child(_grade)
+	_overlay = Node2D.new()
+	_overlay.z_index = 20
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
+	avatar.landed.connect(_on_fi_landed)
 	# A soft round glow, reused for the sun and the plankton.
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
@@ -381,7 +460,9 @@ func _do_kick(plant: Plant, v: Vector2) -> void:
 		fruit.position = to_local(plant.fruit_position())
 		fruit.scale = Vector2.ONE
 		fruit.flick(v)
-		burst_bubbles(fruit.position, 4)
+		burst_bubbles(fruit.position, 6)
+		_kick_impact(fruit.position, v)
+		plant.poke(v.x * 0.5)
 		Sfx.play(&"swish", 0.12))
 
 
@@ -583,6 +664,8 @@ func _try_plant(spot: int) -> void:
 		Sfx.play(&"click", 0.0, -4.0)
 		return
 	var plant := _add_plant(spot, sd)
+	plant.pop_in()
+	burst_bubbles(at, 4)
 	plant.ripened.connect(func(): GameState.tutorial_event("ripe"))
 	GameState.tutorial_event("planted")
 	Sfx.play(&"plant")
