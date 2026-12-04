@@ -16,6 +16,7 @@ func _initialize() -> void:
 	gs.loaded_sections = {}
 	gs.upgrade_levels = {}
 	gs.coins = gs.balance.starting_coins
+	load("res://scripts/ui/menu.gd").show_title = false  # no title screen in tests
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main

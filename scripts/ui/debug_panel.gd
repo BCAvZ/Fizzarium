@@ -20,7 +20,8 @@ func _ready() -> void:
 	toggle.anchor_right = 1.0
 	toggle.offset_left = -110
 	toggle.offset_right = -16
-	toggle.offset_top = 16
+	toggle.offset_top = 84
+	toggle.offset_bottom = 140
 	toggle.modulate.a = 0.5
 	add_child(toggle)
 
@@ -29,7 +30,7 @@ func _ready() -> void:
 	_panel.anchor_right = 1.0
 	_panel.offset_left = -230
 	_panel.offset_right = -16
-	_panel.offset_top = 80
+	_panel.offset_top = 150
 	_panel.visible = false
 	add_child(_panel)
 	_speed_button = _make_button("Speed x1", _on_speed)

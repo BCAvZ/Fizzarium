@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 10 of 13: the ocean and the ending.
+All 13 planned steps are in: three worlds, the ending and free play, bubble-wand automation, Kenney art and sound, title screen, settings and credits. Next: playtest feedback and polish.
 
 ## Stack
 
