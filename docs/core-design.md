@@ -15,6 +15,7 @@
 - **Sound notes (step 12):** trick shots need a satisfying chime ("bing bong"); slow coral play should feel peaceful.
 - **One coin.** Shop opens only at night. Night = rain and darkness, the fish hides under a background leaf and sleeps. Morning = rain stops, sun out, fish is hungry and looks for food.
 - **World change:** Zzz grows with every meal (weighted by fruit value; HUD bar). When full, the night panel offers "Leap to the pond with Fi": Zzz swims to Fi, Fi climbs on, Zzz leaps out of the opening. **Coins, seeds, tools and upgrades carry over; the new world starts empty** with more spots, 3x fruit value and 3x seed prices (Bart, 2026-12-04).
+- **Ocean and ending:** world 3 is the ocean (12+ spots, 9x value/prices). When Zzz is fully grown there, the night panel offers "Celebrate with Zzz and Fi": a thank-you screen with fireworks and a happy Zzz carrying Fi, then endless free play.
 - Godot **4.7.2**, GL Compatibility renderer (runs on the widest range of phones).
 
 ## Design pillars (why this genre, why this game)
