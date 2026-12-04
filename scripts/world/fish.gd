@@ -1,6 +1,6 @@
 class_name Fish
 extends Node2D
-## The pet fish. Wanders lazily; when hungry it chases fruit it can see and
+## Zzz, the pet fish (the "zzz" in Fizzarium). Wanders lazily; when hungry it chases fruit it can see and
 ## eats it for coins. Flicked (moving) fruit is noticed from further away,
 ## which is what makes flicking toward the fish worth doing.
 
@@ -8,11 +8,11 @@ signal ate(at: Vector2, trick_shot: bool)
 
 const NOTICE_RADIUS := 200.0
 const NOTICE_RADIUS_MOVING := 420.0
-const EAT_DISTANCE := 40.0
+const EAT_DISTANCE := 58.0
 ## Draw scale. The pet fish is clearly bigger than Fi.
-const SIZE := 1.7
+const SIZE := 2.6
 
-@export var wander_speed: float = 70.0
+@export var wander_speed: float = 55.0
 @export var chase_speed: float = 230.0
 @export var color: Color = Color("5aa9ff")
 
@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 		if _wander_timer <= 0.0 or position.distance_to(_target) < 8.0:
 			_wander_timer = randf_range(2.0, 4.0)
 			var offset: Vector2 = Vector2(randf_range(-1, 1), randf_range(-0.6, 0.6)) * world.data.bowl_radius
-			_target = world.clamp_to_water(world.bowl_center + offset, 50.0)
+			_target = world.clamp_to_water(world.bowl_center + offset, 75.0)
 	var to_target := _target - position
 	var step := minf(speed * delta, to_target.length())
 	if to_target.length() > 0.5:
