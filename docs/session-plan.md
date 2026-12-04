@@ -1,55 +1,25 @@
-# Session Plan — Fizzarium
+# Build Plan — Fizzarium
 
-**Status:** Locked (v1 build order)
-**Scope:** Get from zero to a playable, tunable core loop, then layer features on top
+**Status:** Locked 2026-12-04 (replaces the original 5-session plan)
+**Rule:** one step = one pull request = one build you can play on your phone.
 
----
-
-## Session 1 — Project setup — DONE
-
-Decisions made this session:
-
-- Working title **Fizzarium** (Fizzy = fish + Izzy, + terrarium). Repo name and store name can diverge later at near-zero cost.
-- Repo `BCAvZ/Fizzarium`, **public**
-- `assets/` split **by type** (`sprites/`, `audio/`, `fonts/`) rather than by source pack — provenance lives in `CREDITS.md`, so per-pack folders would duplicate it and scatter sprites once a second pack is in use
-
-Delivered:
-
-- Godot 4 project (`project.godot`, 1280×720 landscape, Forward+, `canvas_items` stretch)
-- `scenes/` `scripts/` `assets/{sprites,audio,fonts}` `docs/`
-- `CREDITS.md` with empty tables, a licence quick-reference and a pre-ship checklist
-- `.gitignore` (`.godot/`, `.import/`, `export_presets.cfg`, build output)
-- `.gitattributes` pinning LF endings and marking binaries
-
-## Session 2 — Rough numbers pass
-- Rough (not balanced) starting values: plant growth time, seed cost, coins per fish-feed, feed cooldown, starting slot count
-- Good enough to code against — real tuning happens after Session 4 playtesting
-- Candidate values later feed the Java balance simulator, not required yet
-
-## Session 3 — Core loop build
-- Pond scene with placement grid
-- Drag-and-place seeds onto grid
-- One fish, manually fed by the player
-- Coin counter increments on feed
-- No shop, no upgrades, no day/night cycle yet — just: can I plant something and get a coin
-
-## Session 4 — Playtest & tune
-- Play the Session 3 build, feel out the rough numbers in real time
-- Adjust growth time, feed rate, coin values based on how it actually feels
-- This is where the "relaxing, not grindy, not too fast" balance gets found
-
-## Session 5 — Layer in remaining systems
-- Shop (spend coins on upgrades)
-- Second plant/fish tier
-- Day/night cycle (sun → rain → fish sleeps → cash-in, per core design doc)
-- First automation piece (auto-feeder or auto-planter)
-
----
+| # | Step | Done when |
+|---|---|---|
+| 1 | Foundations: `GameState` autoload, `balance.tres`, main scene, Android APK built by CI | APK installs on Android, tap gives coins |
+| 2 | World 1 scene (fishbowl on the beach) + avatar walks where you tap | avatar moves around the bowl |
+| 3 | Plants: plant seed, grow on a timer, tap to harvest fruit | fruit drops from a ripe plant |
+| 4 | Fish + flick fruit to feed, coins, pop-up numbers | **core loop is fun** (fix it here if not) |
+| 5 | Debug panel: game speed ×1/×5/×20, coin cheat | a full day can be tested in seconds |
+| 6 | Save/load (JSON in `user://`) | closing the app keeps progress |
+| 7 | Day/night: sun → rain + dark, fish sleeps under a leaf, shop opens | a full day cycle plays out |
+| 8 | Shop + upgrades (spend coins at night) | first purchase lands in day 1 |
+| 9 | Fish growth + world change to the pond (fish grabs avatar, hops out) | world 2 reachable |
+| 10 | World 3, the ocean; thank-you screen with fireworks, then endless free play | game can be finished |
+| 11 | Automation (auto-harvest, auto-feed) for late-game QoL | pond runs itself late game |
+| 12 | Juice pass: Kenney art, rain/water ambience, particles | it feels good |
+| 13 | Menus, settings, credits screen. PC/Steam build later | ready to show off |
 
 ## Notes
-- Follows the numbered-session pattern used on Formless: test each step before moving on, lock decisions into docs as they're made
-- Art/UI polish stays deferred throughout this plan, per the core design doc
-
-## Open from Session 1
-- Code licence not chosen (repo is public, so the default is all-rights-reserved until one is added)
-- GitHub connector has read-only access to this repo, so pushes are manual for now
+- Worlds are **data**, not separate code: a world is a background, a plant set, fish size and prices. Worlds 2 and 3 should cost mostly art and tuning.
+- Placeholder shapes until step 12. Art is CC0 (Kenney), not AI-generated.
+- Every tunable number lives in `data/balance.tres`.

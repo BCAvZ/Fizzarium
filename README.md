@@ -2,7 +2,7 @@
 
 A relaxing incremental aquarium game. You tend a contained pond: plant seeds, place fish, and let the sun grow the plants while the fish turn them into coins. As the day ends the rain comes in, every fish tucks itself under a plant and falls asleep, and the day's earnings convert into shop currency.
 
-Working title. Godot 4, Steam-first, Windows + Linux.
+Working title. Godot 4.7, Android first (landscape), PC/Steam later. Free.
 
 ## Design pillars
 
@@ -15,21 +15,12 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Session 1 — project setup. Nothing playable yet.
-
-| Session | Goal | Status |
-|---|---|---|
-| 1 | Repo, Godot project, folder structure, licensing hygiene | done |
-| 2 | Rough (unbalanced) starting numbers to code against | next |
-| 3 | Core loop: grid, drag-and-place seeds, one fish, coin counter | |
-| 4 | Playtest and tune the numbers by feel | |
-| 5 | Shop, second tier, day/night cycle, first automation | |
-
-Build order and per-session detail: [`docs/session-plan.md`](docs/session-plan.md).
+Step 1 of 13: foundations and the Android build. Full plan: [`docs/session-plan.md`](docs/session-plan.md).
 
 ## Stack
 
-- **Godot 4** / GDScript
+- **Godot 4.7.2** / GDScript, GL Compatibility renderer
+- **Android APK built by GitHub Actions** on every push and PR
 - **Local saves only** (`user://`), Steam Cloud for sync — no backend
 - **GodotSteam** (GDExtension) for achievements and Cloud, added later
 - **CC0 art and audio**, primarily [Kenney](https://kenney.nl)
@@ -54,11 +45,15 @@ CREDITS.md       every third-party asset, source and licence
 
 ## Running it
 
-Open the project folder in Godot 4. There is no main scene yet, so Godot will prompt for one the first time you hit play — that arrives in Session 3.
+**On PC:** open the folder in Godot 4.7.2 and press F5.
 
-`project.godot` deliberately omits `config/features`. Godot writes it on first save to match whichever 4.x you have installed, which avoids a spurious "project was created with a different version" warning.
+**On your Android phone:** open the latest run under the repo's *Actions* tab → *Android build*, download the `fizzarium-android-…` artifact, unzip it, copy `fizzarium.apk` to the phone and open it (allow "install unknown apps" once).
 
-`export_presets.cfg` is gitignored: it can carry Steam credentials and machine-specific paths, so export presets get configured per machine rather than committed.
+To let new builds install over old ones (keeping your save), the build needs a fixed signing key stored as the repo secret `ANDROID_DEBUG_KEYSTORE_B64` (a base64-encoded debug keystore). Without it each build gets a fresh key and you must uninstall the old app first.
+
+`export_presets.cfg` is committed so CI can build. Since Godot 4.1 passwords and keystore paths live in `.godot/export_credentials.cfg`, which is gitignored, so the preset file holds no secrets.
+
+`*.gd.uid` files are committed on purpose: Godot 4.4+ uses them to keep references working when scripts are moved or renamed.
 
 ## Assets and licensing
 

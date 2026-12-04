@@ -5,9 +5,13 @@
 # Godot legacy import cache
 .import/
 
-# Export config — can contain Steam credentials and machine-specific paths
+# Export presets ARE committed so CI can build. Since Godot 4.1, passwords and
+# keystore paths live in .godot/export_credentials.cfg, which is ignored above.
 export.cfg
-export_presets.cfg
+
+# Android signing keys never go in the repo
+*.keystore
+*.jks
 
 # Exported builds
 build/
