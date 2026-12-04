@@ -24,7 +24,7 @@ func _initialize() -> void:
 	await _wait(0.3)
 	_shot("1_half_grown")
 	gs.add_growth(gs.current_world().meals_to_leave)
-	gs.day_time = gs.balance.day_length_sec
+	gs.day_time = gs.day_length()
 	await _wait(4.0)
 	_shot("2_night_leap_button")
 	print("can_leap: ", gs.can_leap())

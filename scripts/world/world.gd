@@ -37,7 +37,7 @@ var _drag_start := Vector2.ZERO
 const FLICK_MIN_DRAG := 24.0
 ## Flick speed per px of drag, and the cap.
 const FLICK_POWER := 6.0
-const FLICK_MAX_SPEED := 900.0
+const FLICK_MAX_SPEED := 1300.0
 ## Bubble wand countdown to the next automatic delivery.
 var _bubble_timer := 0.0
 ## Rising air bubbles: x, y, speed, size. Ambient ones drift up from the
@@ -103,7 +103,7 @@ func _update_rain(delta: float) -> void:
 		d.y += d.z * delta
 		# Drops hitting the glass stop there; only the opening lets rain in.
 		var dx := d.x - bowl_center.x
-		var hits_glass := data.has_glass and absf(dx) < data.bowl_radius \
+		var hits_glass := data.has_glass and not data.is_tank and absf(dx) < data.bowl_radius \
 				and absf(dx) > data.opening_width * 0.5 \
 				and d.y > bowl_center.y - _sq() * sqrt(data.bowl_radius ** 2 - dx * dx)
 		if d.y > size.y or hits_glass:
@@ -441,6 +441,10 @@ func _from_c(q: Vector2) -> Vector2:
 func clamp_to_water(point: Vector2, margin := -1.0) -> Vector2:
 	if margin < 0.0:
 		margin = data.swim_margin
+	if data.is_tank:
+		var hw := data.bowl_radius - margin
+		return Vector2(clampf(point.x, bowl_center.x - hw, bowl_center.x + hw),
+				clampf(point.y, _water_surface_y() + margin, _floor_y() - margin * 0.6))
 	var r := data.bowl_radius - margin
 	var q := _to_c(point)
 	if q.length() > r:
@@ -463,6 +467,9 @@ func plant_spot_positions() -> PackedVector2Array:
 	var r := data.bowl_radius
 	var floor_y := bowl_center.y + r * 0.78 * _sq()
 	var half := sqrt(r * r - (r * 0.78) ** 2)
+	if data.is_tank:
+		floor_y = _floor_y() + 8.0
+		half = r - 50.0
 	var count := mini(GameState.plant_slot_count() + data.extra_spots, data.plant_spots.size())
 	for i in count:
 		var f := data.plant_spots[data.spot_unlock_order[i]]
@@ -471,13 +478,26 @@ func plant_spot_positions() -> PackedVector2Array:
 
 
 func _floor_y() -> float:
+	if data.is_tank:
+		# Sand fills the bottom of the tank.
+		return _tank_bottom() - 40.0
 	return bowl_center.y + data.bowl_radius * 0.74 * _sq()
+
+
+func _tank_top() -> float:
+	return bowl_center.y - data.bowl_radius * _sq()
+
+
+func _tank_bottom() -> float:
+	return bowl_center.y + data.bowl_radius * _sq()
 
 
 ## The point on the floor at x, kept away from the container's edge.
 func floor_point(x: float) -> Vector2:
 	var r := data.bowl_radius
 	var half := sqrt(maxf(r * r - (r * 0.74) ** 2, 0.0)) - 30.0
+	if data.is_tank:
+		half = r - 30.0
 	return Vector2(clampf(x, bowl_center.x - half, bowl_center.x + half), _floor_y())
 
 
@@ -492,6 +512,8 @@ func is_in_water(p: Vector2) -> bool:
 
 
 func is_inside_bowl(p: Vector2) -> bool:
+	if data.is_tank:
+		return absf(p.x - bowl_center.x) <= data.bowl_radius and p.y >= _tank_top() and p.y <= _tank_bottom()
 	return _to_c(p).length() <= data.bowl_radius
 
 
@@ -499,6 +521,8 @@ func is_inside_bowl(p: Vector2) -> bool:
 func in_opening(p: Vector2) -> bool:
 	if not data.has_glass:
 		return p.y < bowl_center.y
+	if data.is_tank:
+		return p.y <= _tank_top() + 2.0
 	return p.y < bowl_center.y and absf(p.x - bowl_center.x) < data.opening_width * 0.5
 
 
@@ -511,6 +535,11 @@ func crosses_glass(a: Vector2, b: Vector2) -> bool:
 
 ## Surface normal of the wall at p, pointing toward p's side.
 func glass_normal(p: Vector2) -> Vector2:
+	if data.is_tank:
+		# Side walls are the only glass a fruit can hit from outside or inside.
+		var side := signf(p.x - bowl_center.x)
+		var inside := is_inside_bowl(p)
+		return Vector2(-side if inside else side, 0)
 	var out := (_to_c(p) * Vector2(1.0, 1.0 / _sq())).normalized()
 	return -out if is_inside_bowl(p) else out
 
@@ -525,6 +554,8 @@ func _opening_half_angle() -> float:
 
 
 func _water_surface_y() -> float:
+	if data.is_tank:
+		return _tank_top() + (_tank_bottom() - _tank_top()) * data.water_line
 	return bowl_center.y + (-data.bowl_radius + 2.0 * data.bowl_radius * data.water_line) * _sq()
 
 
@@ -538,16 +569,20 @@ func _draw() -> void:
 	if GameState.is_day():
 		# Rises from just above the horizon, peaks near the top of the screen.
 		var low := minf(horizon - 50.0, 230.0)
+		if data.is_tank:
+			low = _tank_top() - 20.0  # keep the sun in the sky above the tank
 		# With a high horizon, start further right so the sun clears the HUD.
-		var x0 := 0.06 if low > 200.0 else 0.3
-		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * (low - 70.0))
+		var x0 := 0.06 if low > 200.0 and not data.is_tank else 0.3
+		var sun := Vector2(lerpf(size.x * x0, size.x * 0.94, p), low - sin(p * PI) * maxf(low - 70.0, 30.0))
 		draw_circle(sun, 56, Color(1, 0.9, 0.5, 0.25))
 		draw_circle(sun, 44, Color("ffe27a"))
 	else:
 		draw_circle(Vector2(size.x * 0.85, 90), 34, Color("f4f1d0"))
 
 	var r := data.bowl_radius
-	if data.has_glass:
+	if data.is_tank:
+		_draw_tank_back()
+	elif data.has_glass:
 		# Shadow under the bowl.
 		draw_set_transform(bowl_center + Vector2(0, r * 0.95 * _sq()), 0, Vector2(1, 0.18))
 		draw_circle(Vector2.ZERO, r * 0.85, Color(0, 0, 0, 0.15))
@@ -557,10 +592,14 @@ func _draw() -> void:
 		draw_colored_polygon(_circle_below(ground_y() - 4.0, r + 26.0), data.bank_color)
 
 	draw_colored_polygon(_water_polygon(), data.water_color)
+	if data.back_waves:
+		_draw_back_waves()
 	_draw_bed_leaf()
 	_draw_decor()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
-	if data.has_glass:
+	if data.is_tank:
+		_draw_tank_glass()
+	elif data.has_glass:
 		# Glass rim with an opening at the top (rain gets in, fruit can fly out),
 		# and a highlight streak.
 		var a := _opening_half_angle()
@@ -648,12 +687,86 @@ func _circle_below(y_line: float, radius_override := -1.0) -> PackedVector2Array
 	return points
 
 
+## The water body, with a gently moving wavy surface. Physics still uses the
+## flat surface; the waves are only a few px tall, so nobody can tell.
 func _water_polygon() -> PackedVector2Array:
-	return _circle_below(_water_surface_y())
+	var surface := _water_surface_y()
+	var pts: PackedVector2Array
+	if data.is_tank:
+		var hw := data.bowl_radius
+		pts = PackedVector2Array([Vector2(bowl_center.x + hw, surface), Vector2(bowl_center.x + hw, _tank_bottom()),
+				Vector2(bowl_center.x - hw, _tank_bottom()), Vector2(bowl_center.x - hw, surface)])
+	else:
+		pts = _circle_below(surface)
+	# _circle_below runs from the right end of the surface, under the bottom,
+	# to the left end. Close the shape with a wave from left back to right.
+	var left := pts[pts.size() - 1].x
+	var right := pts[0].x
+	var steps := int((right - left) / 16.0)
+	for i in range(1, steps):
+		var x := lerpf(left, right, float(i) / steps)
+		pts.append(Vector2(x, surface + _wave(x)))
+	return pts
+
+
+func _wave(x: float) -> float:
+	return (sin(x * 0.025 + _time * 1.6) * 0.6 + sin(x * 0.061 - _time * 2.3) * 0.4) * data.wave_height
 
 
 func _floor_polygon() -> PackedVector2Array:
+	if data.is_tank:
+		var hw := data.bowl_radius
+		return PackedVector2Array([Vector2(bowl_center.x - hw, _floor_y()), Vector2(bowl_center.x + hw, _floor_y()),
+				Vector2(bowl_center.x + hw, _tank_bottom()), Vector2(bowl_center.x - hw, _tank_bottom())])
 	return _circle_below(_floor_y())
+
+
+# --- Tank and ocean drawing -----------------------------------------------------
+
+## Shadow on the sand and a faint back pane, drawn behind the water.
+func _draw_tank_back() -> void:
+	var hw := data.bowl_radius
+	draw_set_transform(Vector2(bowl_center.x, _tank_bottom() + 6.0), 0, Vector2(1, 0.12))
+	draw_circle(Vector2.ZERO, hw * 1.05, Color(0, 0, 0, 0.16))
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(bowl_center.x - hw, _tank_top(), hw * 2.0, _tank_bottom() - _tank_top()), Color(1, 1, 1, 0.08))
+
+
+## Glass walls, a thick bottom pane, rim caps and a highlight streak.
+func _draw_tank_glass() -> void:
+	var hw := data.bowl_radius
+	var top := _tank_top()
+	var bottom := _tank_bottom()
+	var g := data.glass_color
+	for side in [-1.0, 1.0]:
+		var x: float = bowl_center.x + side * hw
+		draw_line(Vector2(x, top), Vector2(x, bottom), g, 8.0)
+		draw_rect(Rect2(x - 7.0, top - 4.0, 14.0, 10.0), g.lightened(0.3))
+	draw_rect(Rect2(bowl_center.x - hw - 4.0, bottom - 2.0, hw * 2.0 + 8.0, 14.0), Color(0.75, 0.88, 0.95, 0.9))
+	# Highlight streaks on the front pane sell "glass" at a glance.
+	draw_line(Vector2(bowl_center.x - hw + 40.0, top + 30.0), Vector2(bowl_center.x - hw + 110.0, top + 160.0), Color(1, 1, 1, 0.35), 10.0)
+	draw_line(Vector2(bowl_center.x - hw + 70.0, top + 30.0), Vector2(bowl_center.x - hw + 100.0, top + 85.0), Color(1, 1, 1, 0.25), 5.0)
+
+
+## Rolling rows of waves between the shore and the horizon. Each row moves
+## at its own speed and the far ones are smaller and paler: cheap parallax.
+func _draw_back_waves() -> void:
+	var width := get_viewport_rect().size.x
+	var top := _water_surface_y()
+	for row in 4:
+		var depth := row / 3.0  # 0 = far, 1 = near
+		var y := top + 10.0 + row * 22.0
+		var amp := lerpf(2.0, 6.0, depth)
+		var speed := lerpf(12.0, 40.0, depth)
+		var length := lerpf(60.0, 140.0, depth)
+		var col := Color(1, 1, 1, lerpf(0.18, 0.4, depth))
+		var pts := PackedVector2Array()
+		var x := -length
+		while x < width + length:
+			var phase := (x + _time * speed * (1.0 if row % 2 == 0 else -0.7)) / length * TAU
+			pts.append(Vector2(x, y + sin(phase) * amp))
+			x += 12.0
+		draw_polyline(pts, col, lerpf(1.5, 3.0, depth), true)
 
 
 # --- World change ------------------------------------------------------------

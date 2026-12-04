@@ -31,6 +31,7 @@ var balance: Balance = preload(BALANCE_PATH)
 ## All shop upgrades, in shop order.
 var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/more_spots.tres"),
+	preload("res://data/upgrades/longer_days.tres"),
 	preload("res://data/upgrades/faster_growth.tres"),
 	preload("res://data/upgrades/juicier_fruit.tres"),
 	preload("res://data/upgrades/seed_bubble_pod.tres"),
@@ -96,8 +97,8 @@ func _process(delta: float) -> void:
 	if phase != Phase.DAY:
 		return
 	day_time += delta
-	if day_time >= balance.day_length_sec:
-		day_time = balance.day_length_sec
+	if day_time >= day_length():
+		day_time = day_length()
 		phase = Phase.NIGHT
 		phase_changed.emit(false)
 		save_game()
@@ -109,7 +110,7 @@ func is_day() -> bool:
 
 ## 0 at sunrise, 1 at sunset.
 func day_progress() -> float:
-	return day_time / balance.day_length_sec
+	return day_time / day_length()
 
 
 ## Called from the night screen: sleep and start the next day.
@@ -192,14 +193,20 @@ func has(id: StringName) -> bool:
 	return level_of(id) > 0
 
 
+## Seconds of daylight: short by default, "Longer days" adds 5 s a level so
+## each day earns more before the shop opens.
+func day_length() -> float:
+	return balance.day_length_sec + 5.0 * level_of(&"longer_days")
+
+
 ## Whether the shop should list this upgrade yet.
 func is_available(up: UpgradeData) -> bool:
 	return up.requires == &"" or has(up.requires)
 
 
-## Seconds between bubble-wand deliveries: 10 s, 20% quicker per level.
+## Seconds between bubble-wand deliveries: 3 s, 20% quicker per level.
 func bubble_interval() -> float:
-	return 10.0 * pow(0.8, level_of(&"bubble_speed"))
+	return 3.0 * pow(0.8, level_of(&"bubble_speed"))
 
 
 func unlocked_seeds() -> Array[SeedData]:

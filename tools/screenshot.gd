@@ -23,6 +23,10 @@ func _initialize() -> void:
 	gs.world_index = 0
 	gs.zzz_growth = 0.0
 	var world = main.get_node("World")
+	# Real days are 20 s; stretch them so the scripted steps below fit in
+	# one day. Restored for the day/night part.
+	var real_day: float = gs.balance.day_length_sec
+	gs.balance.day_length_sec = 600.0
 	await _wait(0.5)
 	_shot("1_start")
 	var spots: PackedVector2Array = world.plant_spot_positions()
@@ -55,14 +59,15 @@ func _initialize() -> void:
 	await _wait(3.0)
 	_shot("7_eaten_not_hungry")
 	print("coins after direct hit (fish full): ", root.get_node("GameState").coins)
+	world.fish.since_meal = -9999.0  # stays full so it won't snatch the next fruit
 	# Trick shot: harvest plant 2, flick it hard at the left glass, then
 	# move the fish onto the fruit once it has bounced.
 	_tap(spots[1] + Vector2(0, -130))
 	await _wait(2.5)
 	var f2: Node2D = world.fruits_node.get_child(0)
 	_press(f2.position)
-	_move(f2.position + Vector2(-150, -20))
-	_release(f2.position + Vector2(-150, -20))
+	_move(f2.position + Vector2(-215, -20))
+	_release(f2.position + Vector2(-215, -20))
 	for i in 60:
 		await _wait(0.05)
 		if f2.trick_shot:
@@ -74,10 +79,11 @@ func _initialize() -> void:
 	_shot("9_trick_shot")
 	print("coins at end: ", root.get_node("GameState").coins)
 	# Day/night: jump to late afternoon, watch dusk, night, then morning.
-	gs.day_time = gs.balance.day_length_sec * 0.86
+	gs.balance.day_length_sec = real_day
+	gs.day_time = gs.day_length() * 0.86
 	await _wait(2.0)
 	_shot("10_dusk_rain")
-	await _wait(gs.balance.day_length_sec * 0.14 + 1.0)
+	await _wait(gs.day_length() * 0.14 + 1.0)
 	print("is_day after sunset: ", gs.is_day())
 	await _wait(6.0)
 	_shot("11_night")
@@ -102,6 +108,7 @@ func _initialize() -> void:
 	main.get_node("NightPanel")._on_sleep()
 	await _wait(3.0)
 	_shot("12_morning")
+	gs.balance.day_length_sec = 600.0
 	print("day after sleep: ", gs.day_number, " zzz hungry: ", world.fish.is_hungry())
 	# Seeds: plant golden coral and bubble pod in the new spots.
 	gs.add_coins(100)

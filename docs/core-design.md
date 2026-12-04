@@ -58,20 +58,22 @@ Rather than a separate harsh reset layered on top, **each day *is* a light prest
 
 A bigger optional reset (empty the pond for a permanent multiplier + unlock new species) is a natural **post-v1 extension**, once there's enough accumulated progression to make resetting meaningful — not required to ship the first escalation phase.
 
-## Pacing (tuned 2026-12-04)
+## Pacing (re-tuned 2026-12-04 after playtest 2)
 
-Target is about 2 hours to the ending. `python3 tools/pace_sim.py` plays an idealized
-run (4 s per fruit, cheapest upgrade each night, bubble wand included) and currently
-reports bowl 30 min, pond 27 min, ocean 50 min, 107 min total; real players are slower.
-Levers live in `data/worlds/*.tres` (meals_to_leave 600 / 3600 / 9000, value_mult
-1 / 2 / 4, cost_mult 1 / 3 / 9) and `data/upgrades/*.tres`. Repeatable upgrades cost
-more in later worlds (price × cost_mult). Coins still pile up late in the ocean once
-everything is maxed; endless free play will want a cosmetic coin sink later.
+Days are 20 s (Bart's pick); "Longer days" adds 5 s per level (8 levels). Plants
+grow in 6 s and fruit in 5 s, Zzz is hungry again 2 s after a meal, and the bubble
+wand blows every 3 s. `python3 tools/pace_sim.py` (idealized: 4 s per fruit, 8 s in
+the shop each night) reports bowl 26 / pond 25 / ocean 50 = 101 min. Meals to leave:
+1000 / 8000 / 20000. Coins still pile up in the pond and ocean once everything is
+maxed; more coin sinks are a known gap.
+
+World 1 is now a rectangular aquarium on the beach (about 80% of the screen, whole
+top open): `is_tank` in WorldData switches the geometry from ellipse to rectangle.
 
 ## Automation (step 11)
 
 Bubble wand (400, one-time): by day, the ripe fruit nearest Zzz is blown into a
-bubble every 10 s and floats over to be eaten (normal pay, never a trick shot).
+bubble every 3 s and floats over to be eaten (normal pay, never a trick shot).
 Bigger bubbles (300 × 1.9 per level, 8 levels, shown once the wand is owned):
 20% more often per level. At night bubbles pop. Flicking still pays trick bonuses,
 so the wand keeps things ticking without replacing play.

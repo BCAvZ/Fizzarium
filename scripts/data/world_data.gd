@@ -10,6 +10,9 @@ extends Resource
 @export var height_ratio: float = 1.0
 ## Glass walls with an opening on top (bowl), or open water in the ground (pond).
 @export var has_glass: bool = true
+## A rectangular glass tank instead of a round bowl: bowl_radius is then half
+## its width and height_ratio its height / width. The whole top is open.
+@export var is_tank: bool = false
 ## Vertical centre of the container, as a fraction of screen height.
 @export var center_y: float = 0.52
 ## Where the ground starts, in container radii below the centre (negative = above).
@@ -31,6 +34,12 @@ extends Resource
 @export var glass_color: Color = Color(1, 1, 1, 0.55)
 
 @export var bank_color: Color = Color("8a6a45")
+
+@export_group("Motion")
+## Height (px) of the moving waves on the water surface.
+@export var wave_height: float = 4.0
+## Rows of rolling waves out toward the horizon (the open ocean).
+@export var back_waves: bool = false
 
 @export_group("Progress")
 ## Meals (weighted by fruit value) Zzz needs before it can leave this world.
