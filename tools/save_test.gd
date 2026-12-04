@@ -17,12 +17,12 @@ func _initialize() -> void:
 	await create_timer(0.2).timeout
 	if mode == "write":
 		world._try_plant(1)
-		world._try_plant(3)
-		world.plants[3].growth = 1.0
-		world.plants[3].fruit_progress = 0.5
+		world._try_plant(0)
+		world.plants[0].growth = 1.0
+		world.plants[0].fruit_progress = 0.5
 		world._add_fruit(world.bowl_center + Vector2(40, 100), gs.seed_list[0])
 		gs.save_game()
 		print("WROTE coins=%d plants=%s fruits=%d" % [gs.coins, world.plants.keys(), world.fruits_node.get_child_count()])
 	else:
-		print("READ coins=%d plants=%s fruits=%d p3=%.2f/%.2f" % [gs.coins, world.plants.keys(), world.fruits_node.get_child_count(), world.plants[3].growth, world.plants[3].fruit_progress])
+		print("READ coins=%d plants=%s fruits=%d p3=%.2f/%.2f" % [gs.coins, world.plants.keys(), world.fruits_node.get_child_count(), world.plants[0].growth, world.plants[0].fruit_progress])
 	quit()

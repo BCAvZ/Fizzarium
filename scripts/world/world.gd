@@ -21,6 +21,13 @@ const SPOT_TAP_RADIUS := 26.0
 
 ## Centre of the bowl in local coordinates, recomputed when the screen resizes.
 var bowl_center := Vector2.ZERO
+## Drawn by a 3D stage (Stage3D) instead of straight to the screen: the sky,
+## beach and glass then come from 3D, and this only draws what's in the
+## tank's play plane. Taps reach us through screen_to_world.
+var in_3d := false
+## Screen point -> world point (set by the 3D stage; plain 2D otherwise).
+var screen_to_world := Callable()
+var world_to_screen := Callable()
 ## spot index -> Plant
 var plants: Dictionary[int, Plant] = {}
 ## What to do when the avatar reaches its target (empty = nothing).
@@ -260,6 +267,7 @@ func _update_fx() -> void:
 	m.set_shader_parameter("daylight", 1.0 - _dark)
 	m.set_shader_parameter("deep_color", data.water_color.darkened(0.7))
 	_grade.size = get_viewport_rect().size
+	_grade.visible = not in_3d
 	var p := GameState.day_progress()
 	var warm := clampf((p - 0.72) / 0.12, 0.0, 1.0) * (1.0 - _dark) if GameState.is_day() else 0.0
 	(_grade.material as ShaderMaterial).set_shader_parameter("warmth", warm)
@@ -346,6 +354,20 @@ func _layout() -> void:
 	queue_redraw()
 
 
+## Where a mouse/touch event lands in this world's coordinates.
+func event_point(event: InputEvent) -> Vector2:
+	if screen_to_world.is_valid():
+		return screen_to_world.call((event as InputEventMouse).position)
+	return make_input_local(event).position
+
+
+## Where a world point shows up on screen (tests use it to tap things).
+func screen_point(p: Vector2) -> Vector2:
+	if world_to_screen.is_valid():
+		return world_to_screen.call(p)
+	return get_global_transform_with_canvas() * p
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if props.arranging:
 		return  # the props handle dragging while arranging
@@ -353,15 +375,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.is_day() or fish.scripted:
 		return
 	if event is InputEventMouseMotion and _dragged:
-		_update_aim(make_input_local(event).position)
+		_update_aim(event_point(event))
 		return
 	if event is InputEventMouseMotion and _kick_plant:
-		_kick_point = make_input_local(event).position
+		_kick_point = event_point(event)
 		_update_kick_aim()
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	var point: Vector2 = make_input_local(event).position
+	var point: Vector2 = event_point(event)
 	if not event.pressed:
 		if _dragged:
 			_release_flick(point)
@@ -915,6 +937,9 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	var horizon := ground_y()
 	var p := GameState.day_progress()
+	if in_3d:
+		_draw_play_plane()
+		return
 	_draw_sky(size, horizon, p)
 	# Ground: a little lighter at the far edge, deeper toward the viewer.
 	var gc := data.ground_color
@@ -938,9 +963,17 @@ func _draw() -> void:
 		draw_texture_rect(_glow, Rect2(moon - Vector2(90, 90), Vector2(180, 180)), false, Color(0.8, 0.9, 1.0, 0.35))
 		draw_texture(moon_tex, moon - moon_tex.get_size() / 2.0)
 	_draw_scenery(size, horizon)
+	_draw_play_plane()
 
+
+## Everything in the tank's play plane: water, leaf, decor, floor, glass,
+## seed mounds, the kick charge, bubbles, rain and ripples. In 3D the stage
+## supplies the glass and the light, so those parts are left out.
+func _draw_play_plane() -> void:
 	var r := data.bowl_radius
-	if data.is_tank:
+	if in_3d:
+		pass
+	elif data.is_tank:
 		_draw_tank_back()
 	elif data.has_glass:
 		# Shadow under the bowl.
@@ -957,7 +990,8 @@ func _draw() -> void:
 	_draw_bed_leaf()
 	_draw_decor()
 	draw_colored_polygon(_floor_polygon(), data.floor_color)
-	_draw_shadows()
+	if not in_3d:
+		_draw_shadows()
 	# A bright line where water meets air: the meniscus.
 	var line := PackedVector2Array()
 	var surf := _water_surface_y()
@@ -969,7 +1003,9 @@ func _draw() -> void:
 		var x := lerpf(wl, wr, float(i) / n)
 		line.append(Vector2(x, surf + _wave(x)))
 	draw_polyline(line, Color(1, 1, 1, 0.55), 3.0, true)
-	if data.is_tank:
+	if in_3d:
+		pass
+	elif data.is_tank:
 		_draw_tank_glass()
 	elif data.has_glass:
 		# Glass rim with an opening at the top (rain gets in, fruit can fly out),
@@ -1000,7 +1036,7 @@ func _draw() -> void:
 		draw_texture_rect(BUBBLE_TEX, Rect2(b.x - bs.x / 2.0, b.y - bs.y / 2.0, bs.x, bs.y), false, Color(1, 1, 1, 0.7))
 	# Rain streaks, plus little rings where drops hit the water surface.
 	var rain_color := Color(0.5, 0.62, 0.85, 0.6 * _rain).lerp(Color(0.85, 0.92, 1.0, 0.55 * _rain), _dark)
-	for d in _rain_drops:
+	for d in ([] if in_3d else _rain_drops):
 		draw_line(Vector2(d.x, d.y), Vector2(d.x - 2, d.y - 22), rain_color, 1.5)
 	var surface := _water_surface_y()
 	var alive: Array[Vector2] = []
@@ -1184,7 +1220,7 @@ func _draw_glow() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	var sky_bottom := _tank_top() - 10.0 if data.is_tank else ground_y()
-	for i in 70:
+	for i in (0 if in_3d else 70):
 		var at := Vector2(rng.randf() * size.x, rng.randf() * sky_bottom * 0.9)
 		var tw := 0.5 + 0.5 * sin(_time * rng.randf_range(0.6, 1.8) + i)
 		_glow_layer.draw_circle(at, rng.randf_range(0.8, 1.8), Color(0.8, 0.85, 1.0, 0.55 * _dark * tw))

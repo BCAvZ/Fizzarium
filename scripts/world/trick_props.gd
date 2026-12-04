@@ -144,7 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not arranging:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		var at: Vector2 = make_input_local(event).position
+		var at: Vector2 = world.event_point(event)
 		if event.pressed:
 			_dragging = _prop_at(at)
 		else:
@@ -154,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging >= 0:
 		var p := props[_dragging]
-		var at := _place((make_input_local(event) as InputEventMouseMotion).position, _radius(p.kind))
+		var at := _place(world.event_point(event), _radius(p.kind))
 		p.u = _to_units(at)
 		queue_redraw()
 		get_viewport().set_input_as_handled()
