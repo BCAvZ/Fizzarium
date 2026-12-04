@@ -76,14 +76,15 @@ func play(sound: StringName, pitch_jitter := 0.06, volume_offset := 0.0, pitch :
 
 
 ## 0..1, from World's rain amount. Fades the rain loop in and the calm water
-## loop slightly down, so night sounds different without a hard switch.
+## loop down, so night sounds different without a hard switch.
 func set_rain(amount: float) -> void:
 	if not ambience_enabled:
 		_water.volume_db = -80.0
 		_rain.volume_db = -80.0
 		return
 	_rain.volume_db = lerpf(-50.0, -12.0, sqrt(clampf(amount, 0.0, 1.0)))
-	_water.volume_db = lerpf(-16.0, -22.0, amount)
+	# At night the water hum fades well back so only the soft rain is left.
+	_water.volume_db = lerpf(-16.0, -34.0, amount)
 
 
 func _free_player() -> AudioStreamPlayer:

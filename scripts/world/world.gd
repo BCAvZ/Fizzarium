@@ -246,7 +246,19 @@ func _layout() -> void:
 	# With stretch aspect "expand", a wide phone gets a wider viewport than
 	# 1280. Re-centre so the bowl stays in the middle on every screen.
 	var size := get_viewport_rect().size
+	var old_center := bowl_center
 	bowl_center = Vector2(size.x * 0.5, size.y * data.center_y)
+	# The screen can change size after start (a phone rotating from portrait
+	# to landscape). Move everything that lives in the water along with it,
+	# or the fish ends up outside the tank.
+	var shift := bowl_center - old_center
+	if old_center != Vector2.ZERO and shift != Vector2.ZERO:
+		if is_instance_valid(fish) and fish.world:
+			fish.position = clamp_to_water(fish.position + shift, 30.0 * fish.size())
+			fish._target = fish.position  # pick a fresh wander target in the new tank
+		if is_instance_valid(fruits_node):
+			for f in fruits_node.get_children():
+				f.position = clamp_to_water(f.position + shift, f.seed.fruit_radius)
 	var spots := plant_spot_positions()
 	for i in plants:
 		plants[i].position = spots[i]
@@ -459,6 +471,7 @@ func _on_fish_ate(at: Vector2, trick_name: String, trick_count: int, value_mult:
 	GameState.add_coins(amount, true)
 	GameState.add_growth(value_mult)
 	GameState.goal_event("meals")
+	GameState.tutorial_event("fed")
 	if trick_name != "":
 		GameState.goal_event("tricks")
 		GameState.goal_event("combo", combo + 1)
@@ -569,7 +582,9 @@ func _try_plant(spot: int) -> void:
 		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
 		Sfx.play(&"click", 0.0, -4.0)
 		return
-	_add_plant(spot, sd)
+	var plant := _add_plant(spot, sd)
+	plant.ripened.connect(func(): GameState.tutorial_event("ripe"))
+	GameState.tutorial_event("planted")
 	Sfx.play(&"plant")
 	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
 	queue_redraw()
@@ -578,6 +593,7 @@ func _try_plant(spot: int) -> void:
 func _harvest(plant: Plant) -> Fruit:
 	var fruit := _add_fruit(Vector2.ZERO, plant.seed)
 	fruit.golden = plant.golden
+	GameState.tutorial_event("harvested")
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
 	Sfx.play(&"harvest", 0.12)

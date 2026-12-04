@@ -18,6 +18,8 @@ signal growth_changed(fraction: float)
 ## The night panel asks the world to play the leap to the next world.
 signal leap_requested
 signal ending_requested
+## The first-game hint changed (or finished).
+signal tutorial_changed
 ## Today's goal moved forward (or a new one was picked).
 signal goal_changed
 ## Today's goal was reached; the reward is already added.
@@ -81,6 +83,44 @@ var earned_today := 0
 ## Per-node saved sections, read once at startup. Nodes in "persist" pull
 ## their section from here in their own _ready().
 var loaded_sections: Dictionary = {}
+
+## First-game hints, one at a time. Each step waits for the action it asks
+## for. TUTORIAL_DONE once finished (and for saves from before hints).
+const TUTORIAL := [
+	{"wait": "planted", "text": "Tap a sandy spot to plant a seed"},
+	{"wait": "ripe", "text": "Plants grow in the sun. Wait for the fruit..."},
+	{"wait": "harvested", "text": "Tap the glowing fruit to pick it"},
+	{"wait": "fed", "text": "Drag the fruit and let go to throw it to the fish"},
+	{"wait": "", "text": "Bounce fruit off the glass into its mouth for trick shots!"},
+]
+const TUTORIAL_DONE := 99
+var tutorial_step := 0
+
+
+## Gameplay reports actions; the hint moves on when it sees the one it asked for.
+func tutorial_event(what: String) -> void:
+	if tutorial_step >= TUTORIAL.size():
+		return
+	if TUTORIAL[tutorial_step].wait != what:
+		# Players skip ahead (kick a fruit straight off the plant): catch up.
+		for i in range(tutorial_step + 1, TUTORIAL.size()):
+			if TUTORIAL[i].wait == what:
+				tutorial_step = i
+				break
+		if TUTORIAL[tutorial_step].wait != what:
+			return
+	tutorial_step += 1
+	tutorial_changed.emit()
+	if tutorial_step == TUTORIAL.size() - 1:
+		# The last tip has nothing to wait for: show it a while, then finish.
+		get_tree().create_timer(6.0).timeout.connect(func():
+			tutorial_step = TUTORIAL_DONE
+			tutorial_changed.emit())
+
+
+func tutorial_text() -> String:
+	return TUTORIAL[tutorial_step].text if tutorial_step < TUTORIAL.size() else ""
+
 
 ## One small goal per day, for something to aim at besides "feed the fish".
 ## kind: what counts, target: how many, progress, done.
@@ -337,7 +377,7 @@ func save_game() -> void:
 		"day": day_number, "day_time": day_time, "night": phase == Phase.NIGHT,
 		"earned_today": earned_today, "upgrades": upgrade_levels,
 		"world": world_index, "zzz_growth": zzz_growth, "finished": finished,
-		"goal": goal,
+		"goal": goal, "tutorial": tutorial_step,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -365,6 +405,7 @@ func reset_game() -> void:
 	world_index = 0
 	zzz_growth = 0.0
 	finished = false
+	tutorial_step = 0
 	new_goal()
 	coins_changed.emit(coins)
 	get_tree().reload_current_scene()
@@ -386,6 +427,7 @@ func _load_game() -> void:
 	world_index = int(parsed.get("world", 0))
 	zzz_growth = float(parsed.get("zzz_growth", 0.0))
 	finished = bool(parsed.get("finished", false))
+	tutorial_step = int(parsed.get("tutorial", TUTORIAL_DONE))
 	day_number = int(parsed.get("day", 1))
 	day_time = float(parsed.get("day_time", 0.0))
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
