@@ -9,6 +9,10 @@
 script = ExtResource("1")
 data = ExtResource("2")
 
+[node name="Plants" type="Node2D" parent="."]
+
+[node name="Fruits" type="Node2D" parent="."]
+
 [node name="Avatar" type="Node2D" parent="."]
 script = ExtResource("3")
 

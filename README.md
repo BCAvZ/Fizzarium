@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 2 of 13: world 1 (beach fishbowl) and the swimming avatar. Full plan: [`docs/session-plan.md`](docs/session-plan.md).
+Step 3 of 13: planting, growing and harvesting.
 
 ## Stack
 
