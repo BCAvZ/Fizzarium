@@ -90,7 +90,7 @@ const TUTORIAL := [
 	{"wait": "planted", "text": "Tap a sandy spot to plant a seed"},
 	{"wait": "ripe", "text": "Plants grow in the sun. Wait for the fruit..."},
 	{"wait": "harvested", "text": "Tap the glowing fruit to pick it"},
-	{"wait": "fed", "text": "Drag the fruit and let go to throw it to the fish"},
+	{"wait": "fed", "text": "Swipe a fruit and Fi kicks it to the fish"},
 	{"wait": "", "text": "Bounce fruit off the glass into its mouth for trick shots!"},
 ]
 const TUTORIAL_DONE := 99

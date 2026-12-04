@@ -370,10 +370,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var fruit := _fruit_at(point)
 	if fruit:
-		# Grab the fruit; on release it flies in the drag direction, like a
-		# throw. The aim line previews where it will go.
+		# Grab the fruit: it waits in place while the swipe aims it and Fi
+		# dashes over; on release Fi leaps up and kicks it (only Fi's kick
+		# ever launches fruit). The aim line previews where it will go.
 		_dragged = fruit
 		_drag_start = point
+		fruit.held = true
+		fruit.velocity = Vector2.ZERO
+		_on_arrival = Callable()
+		var fx := fruit.position.x
+		avatar.walk_to(floor_point(fx + (-24.0 if avatar.position.x < fx else 24.0)), true)
 		_update_aim(point)
 		return
 	var spot := _spot_at(point)
@@ -504,15 +510,29 @@ func _release_flick(point: Vector2) -> void:
 	if v == Vector2.ZERO:
 		if GameState.has(&"kick_boots"):
 			v = _perfect_kick(fruit)
-			avatar.hop()
 		else:
 			# Plain tap on a fruit: a little hop toward the fish, so a tap
 			# still does something friendly.
 			v = (fish.position - fruit.position).normalized() * 250.0
-	fruit.flick(v)
-	Sfx.play(&"swish", 0.12)
-	# The avatar turns to watch it go.
+	_on_arrival = _kick_loose.bind(fruit, v)
+	if not avatar._moving:
+		_handle_arrival()
+
+
+## Fi leaps up to a loose fruit and kicks it along v.
+func _kick_loose(fruit: Fruit, v: Vector2) -> void:
+	if not is_instance_valid(fruit):
+		return
 	avatar.face(v.x)
+	var height := clampf(avatar.position.y - fruit.position.y - 30.0, 10.0, 420.0)
+	avatar.jump_kick(height, func():
+		if not is_instance_valid(fruit):
+			return
+		fruit.held = false
+		fruit.flick(v)
+		burst_bubbles(fruit.position, 6)
+		_kick_impact(fruit.position, v)
+		Sfx.play(&"swish", 0.12))
 
 
 ## Speed that carries a fruit to Zzz. With drag k, a fruit launched at

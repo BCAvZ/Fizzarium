@@ -5,7 +5,7 @@ extends Node2D
 ## the glass. A hungry fish nearby will chase it.
 
 ## Water drag per second (fraction of speed kept is exp(-DRAG * dt)).
-const DRAG := 1.6
+const DRAG := 1.1
 const SINK_ACCEL := 60.0
 const MAX_SINK := 50.0
 ## Out of the water, things fall properly.
@@ -45,6 +45,13 @@ var _time := randf() * TAU
 ## doesn't fill up with old fruit.
 const SAND_LIFE := 8.0
 var _on_sand := 0.0
+## Held still while the player aims it and Fi runs over to kick it. Lets
+## go by itself after a few seconds in case the kick never comes.
+var held := false:
+	set(v):
+		held = v
+		_held_for = 0.0
+var _held_for := 0.0
 
 
 func pop_from(start: Vector2) -> void:
@@ -88,6 +95,11 @@ func is_moving() -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
+	if held:
+		_held_for += delta
+		if _held_for < 6.0:
+			return
+		held = false
 	if _lost:
 		return
 	if bubbled:
@@ -110,9 +122,17 @@ func _process(delta: float) -> void:
 			# Hit the glass or floor: lose speed and bounce back a bit.
 			var normal := (clamped - next).normalized()
 			# A normal pointing mostly up means the floor; anything else is glass.
-			if thrown and normal.y > -0.7 and velocity.length() > 150.0:
+			var floor_hit := normal.y <= -0.7
+			if thrown and not floor_hit and velocity.length() > 150.0:
 				add_trick("Bank shot!")
-			velocity = velocity.bounce(normal) * 0.6 if normal != Vector2.ZERO else Vector2.ZERO
+			var bounciness := 0.6
+			if floor_hit and thrown and velocity.y > 200.0:
+				# Slammed into the sand: it springs back up. Into the mouth
+				# from there is a Ground pound.
+				add_trick("Ground pound!")
+				bounciness = 0.8
+				world.burst_bubbles(clamped, 4)
+			velocity = velocity.bounce(normal) * bounciness if normal != Vector2.ZERO else Vector2.ZERO
 			next = clamped
 		if thrown and velocity.length() < 40.0:
 			thrown = false
