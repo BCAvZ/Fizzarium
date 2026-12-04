@@ -48,6 +48,29 @@ func _initialize() -> void:
 	var kicked = world.fruits_node.get_child(0) if world.fruits_node.get_child_count() > 0 else null
 	print("kicked: ", kicked != null, " thrown: ", kicked.thrown if kicked else false, " velocity: ", kicked.velocity if kicked else Vector2.ZERO)
 	print("plant ripe after kick: ", plant.is_ripe())
+	# A loose fruit: swiping it must not launch it by itself; Fi dashes
+	# over and kicks it.
+	await _wait(1.5)
+	world.avatar.position = world.floor_point(world.bowl_center.x - 300.0)
+	var loose = world._add_fruit(world.bowl_center + Vector2(150, 40), gs.seed_list[0])
+	await _wait(0.1)
+	var at: Vector2 = world.to_global(loose.position)
+	_mouse(at, true)
+	await _wait(0.1)
+	_motion(at + Vector2(160, -60))
+	await _wait(0.1)
+	_mouse(at + Vector2(160, -60), false)
+	await _wait(0.1)
+	print("loose held right after swipe: ", loose.held, " thrown: ", loose.thrown)
+	var kicked_by_fi := false
+	for i in 80:
+		await _wait(0.05)
+		if world.avatar._kicking:
+			kicked_by_fi = true
+		if loose.thrown:
+			break
+	_shot("kick_3_loose")
+	print("loose kicked by Fi: ", kicked_by_fi, " thrown: ", loose.thrown, " velocity: ", loose.velocity)
 	quit()
 
 

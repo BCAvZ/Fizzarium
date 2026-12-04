@@ -42,14 +42,17 @@ var _squash := 1.0
 var _spin := 0.0
 var _idle_timer := randf_range(IDLE_WANDER_MIN, IDLE_WANDER_MAX)
 var _wandering := false
+var _dashing := false
 
 
 func _ready() -> void:
 	_target = position
 
 
-func walk_to(target: Vector2) -> void:
+## fast: a dash (to kick a fruit before it drifts off).
+func walk_to(target: Vector2, fast := false) -> void:
 	_wandering = false
+	_dashing = fast
 	_idle_timer = randf_range(IDLE_WANDER_MIN, IDLE_WANDER_MAX)
 	_set_target(target)
 
@@ -109,7 +112,7 @@ func _process(delta: float) -> void:
 			_wandering = true
 			_set_target(world.floor_point(position.x + randf_range(-160.0, 160.0)))
 	if _moving:
-		var speed := walk_speed * (0.6 if _wandering else 1.0)
+		var speed := walk_speed * (0.6 if _wandering else 2.2 if _dashing else 1.0)
 		var to_target := _target - position
 		var dist := to_target.length()
 		if dist <= speed * delta:

@@ -91,6 +91,7 @@ func _process(delta: float) -> void:
 	if scripted:
 		queue_redraw()
 		return
+	_breathe_bubbles(delta)
 	if not GameState.is_day():
 		_night_process(delta)
 		return
@@ -256,6 +257,16 @@ func _eat(fruit: Fruit) -> void:
 	tween.tween_property(self, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
+var _bubble_timer := 2.0
+
+
+func _breathe_bubbles(delta: float) -> void:
+	_bubble_timer -= delta
+	if _bubble_timer <= 0.0:
+		_bubble_timer = randf_range(2.5, 5.0)
+		world.burst_bubbles(mouth_position() + Vector2(_facing * 6.0, -4.0), 2 if sleeping else 1)
+
+
 func _draw() -> void:
 	# A gentle skew back and forth reads as swimming without any animation
 	# frames: faster when chasing, barely at all when asleep.
@@ -270,18 +281,36 @@ func _draw() -> void:
 		wiggle_speed = 1.0
 	var wiggle := sin(_time * wiggle_speed) * (0.2 if hunt == Hunt.AIM else 0.12)
 	var s := Vector2(_facing * size(), size()) * SPRITE_SCALE
-	var m := Transform2D(0.0, s, wiggle, Vector2.ZERO)
+	# Breathing: a slow swell, slower and deeper when asleep, and a gentle bob.
+	var breath := sin(_time * (1.2 if sleeping else 2.4)) * (0.04 if sleeping else 0.025)
+	s *= Vector2(1.0 + breath * 0.5, 1.0 + breath)
+	var bob := Vector2(0, sin(_time * 1.7) * (1.5 if sleeping else 3.0))
+	var m := Transform2D(0.0, s, wiggle, bob)
+	_draw_fin(m, wiggle_speed, true)
 	_draw_body(m, wiggle_speed)
+	draw_set_transform_matrix(m)
+	_draw_fin(m, wiggle_speed, false)
 	draw_set_transform_matrix(m)
 	var ink := INK
 	if sleeping:
-		# Paint over the open eye, then draw a closed one.
+		# Paint over the open eye, then draw a closed one, and a closed,
+		# content little mouth.
 		draw_circle(EYE, 5.0, BODY_COLOR)
 		draw_arc(EYE, 6.0, deg_to_rad(20), deg_to_rad(160), 8, ink, 3.0, true)
+		draw_arc(MOUTH + Vector2(-4, -3), 5.0, deg_to_rad(20), deg_to_rad(120), 6, ink, 2.5, true)
 		return
-	if is_hungry():
-		# Mouth open = hungry, the only "tutorial" the player needs.
-		draw_circle(MOUTH, 6.0, ink)
+	# Blink every few seconds.
+	if fmod(_time, 3.7) < 0.12:
+		draw_circle(EYE, 5.0, BODY_COLOR)
+		draw_line(EYE + Vector2(-5, 0), EYE + Vector2(5, 0), ink, 2.5, true)
+	# By day the mouth is open, gulping gently; wide open when hungry,
+	# a smaller "o" while it's still full.
+	var open := (6.5 if is_hungry() else 4.0) + sin(_time * 4.0) * 1.2
+	if hunt == Hunt.AIM or hunt == Hunt.DART:
+		open = 8.0  # jaws wide for the lunge
+	draw_set_transform_matrix(m * Transform2D(0.0, Vector2(0.8, 1.0), 0.0, MOUTH))
+	draw_circle(Vector2.ZERO, open, ink)
+	draw_circle(Vector2(0, open * 0.25), open * 0.5, Color(0.85, 0.3, 0.3, 0.8))  # a hint of tongue
 
 
 
@@ -301,3 +330,18 @@ func _draw_body(m: Transform2D, swim_speed: float) -> void:
 	draw_set_transform_matrix(m)
 	var body_w := ts.x - joint_px
 	draw_texture_rect_region(TEXTURE, Rect2(-half.x + joint_px, -half.y, body_w, ts.y), Rect2(joint_px, 0, body_w, ts.y))
+
+
+## A small side fin that flaps: behind the body (far fin) or in front.
+func _draw_fin(m: Transform2D, swim_speed: float, far: bool) -> void:
+	var flap := sin(_time * swim_speed * 1.6 + (PI if far else 0.0)) * 0.5
+	var base := Vector2(6, 14) if not far else Vector2(10, 10)
+	draw_set_transform_matrix(m * Transform2D(0.6 + flap, base))
+	var col := BODY_COLOR.darkened(0.25) if far else BODY_COLOR.lightened(0.2)
+	# A rounded paddle fin: a teardrop from the body backwards.
+	var pts := PackedVector2Array()
+	for k in 13:
+		var a := lerpf(-PI * 0.5, PI * 0.5, k / 12.0)
+		pts.append(Vector2(-cos(a) * 18.0 - 2.0, sin(a) * 6.0 + cos(a) * 2.0))
+	draw_colored_polygon(pts, col)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(INK, 0.7), 2.0, true)
