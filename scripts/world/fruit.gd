@@ -41,6 +41,10 @@ var _lost := false
 ## Set by World so the fruit knows the water's shape.
 var world: Node2D
 var _time := randf() * TAU
+## Fruit left lying on the sand fades away after this long, so the tank
+## doesn't fill up with old fruit.
+const SAND_LIFE := 8.0
+var _on_sand := 0.0
 
 
 func pop_from(start: Vector2) -> void:
@@ -136,6 +140,16 @@ func _process(delta: float) -> void:
 	if in_water and world.props:
 		next = world.props.touch(self, next)
 	position = next
+	if in_water and not thrown and not bubbled and position.y >= world.floor_y() - seed.fruit_radius - 4.0:
+		_on_sand += delta
+		if _on_sand > SAND_LIFE - 1.5:
+			modulate.a = clampf((SAND_LIFE - _on_sand) / 1.5, 0.0, 1.0)
+		if _on_sand >= SAND_LIFE:
+			_lost = true
+			queue_free()
+	else:
+		_on_sand = 0.0
+		modulate.a = 1.0
 
 
 func bubble() -> void:

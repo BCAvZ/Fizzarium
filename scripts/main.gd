@@ -39,6 +39,40 @@ func _ready() -> void:
 	GameState.goal_completed.connect(_on_goal_completed)
 	GameState.phase_changed.connect(func(_d): _update_goal())
 	_update_goal()
+	_build_hint()
+
+
+## First-game hint: a soft pill under the goal that gently breathes.
+var _hint: Label
+func _build_hint() -> void:
+	_hint = Label.new()
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint.offset_top = 64.0
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 26)
+	_hint.add_theme_color_override("font_color", Color("fff3c4"))
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.05, 0.1, 0.2, 0.55)
+	pill.set_corner_radius_all(22)
+	pill.content_margin_left = 22
+	pill.content_margin_right = 22
+	pill.content_margin_top = 8
+	pill.content_margin_bottom = 8
+	_hint.add_theme_stylebox_override("normal", pill)
+	$HUD.add_child(_hint)
+	GameState.tutorial_changed.connect(_update_hint)
+	GameState.phase_changed.connect(func(_d): _update_hint())
+	_update_hint()
+	var tween := create_tween().set_loops()
+	tween.tween_property(_hint, "modulate:a", 0.7, 1.1)
+	tween.tween_property(_hint, "modulate:a", 1.0, 1.1)
+
+
+func _update_hint() -> void:
+	_hint.text = GameState.tutorial_text()
+	_hint.visible = _hint.text != "" and GameState.is_day()
+	_hint.pivot_offset = _hint.size / 2.0
 
 
 func _update_goal() -> void:
