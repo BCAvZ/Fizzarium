@@ -43,6 +43,9 @@ func _ready() -> void:
 	fish.world = self
 	fish.position = bowl_center + Vector2(-data.bowl_radius * 0.3, 0)
 	fish.ate.connect(_on_fish_ate)
+	add_to_group("persist")
+	if GameState.loaded_sections.has(String(name)):
+		load_state(GameState.loaded_sections[String(name)])
 
 
 func _layout() -> void:
@@ -181,25 +184,73 @@ func _interact_with_spot(spot: int) -> void:
 		_harvest(plants[spot])
 
 
+## Everything about this world that should survive closing the app.
+## Positions are stored relative to the bowl centre, because the centre moves
+## with screen size.
+func save_state() -> Dictionary:
+	var plant_list := []
+	for i in plants:
+		var p := plants[i]
+		plant_list.append({"spot": i, "growth": p.growth, "fruit": p.fruit_progress})
+	var fruit_list := []
+	for f in fruits_node.get_children():
+		var off: Vector2 = f.position - bowl_center
+		fruit_list.append([off.x, off.y])
+	var fish_off := fish.position - bowl_center
+	return {
+		"plants": plant_list,
+		"fruits": fruit_list,
+		"fish": [fish_off.x, fish_off.y, fish.since_meal],
+		"fi_x": avatar.position.x - bowl_center.x,
+	}
+
+
+func load_state(state: Dictionary) -> void:
+	for entry in state.get("plants", []):
+		var plant := _add_plant(int(entry["spot"]))
+		plant.growth = float(entry["growth"])
+		plant.fruit_progress = float(entry["fruit"])
+	for xy in state.get("fruits", []):
+		_add_fruit(bowl_center + Vector2(xy[0], xy[1]))
+	var f: Array = state.get("fish", [])
+	if f.size() == 3:
+		fish.position = bowl_center + Vector2(f[0], f[1])
+		fish.since_meal = f[2]
+	if state.has("fi_x"):
+		avatar.position = floor_point(bowl_center.x + float(state["fi_x"]))
+	queue_redraw()
+
+
+func _add_plant(spot: int) -> Plant:
+	var plant := Plant.new()
+	plant.spot_index = spot
+	plant.position = plant_spot_positions()[spot]
+	plants_node.add_child(plant)
+	plants[spot] = plant
+	return plant
+
+
+func _add_fruit(at: Vector2) -> Fruit:
+	var fruit := Fruit.new()
+	fruit.world = self
+	fruit.position = at
+	fruits_node.add_child(fruit)
+	return fruit
+
+
 func _try_plant(spot: int) -> void:
 	var at := plant_spot_positions()[spot]
 	var cost := GameState.balance.seed_cost
 	if not GameState.spend_coins(cost):
 		FloatingText.spawn(self, at, "Need %d" % cost, Color("ff8a8a"))
 		return
-	var plant := Plant.new()
-	plant.spot_index = spot
-	plant.position = at
-	plants_node.add_child(plant)
-	plants[spot] = plant
+	_add_plant(spot)
 	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
 	queue_redraw()
 
 
 func _harvest(plant: Plant) -> void:
-	var fruit := Fruit.new()
-	fruit.world = self
-	fruits_node.add_child(fruit)
+	var fruit := _add_fruit(Vector2.ZERO)
 	fruit.pop_from(to_local(plant.fruit_position()))
 	plant.harvest()
 

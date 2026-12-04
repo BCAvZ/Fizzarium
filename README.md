@@ -15,7 +15,7 @@ Full design rationale: [`docs/core-design.md`](docs/core-design.md).
 
 ## Status
 
-Step 5 of 13: debug panel for fast playtests.
+Step 6 of 13: save and load.
 
 ## Stack
 

@@ -4,17 +4,42 @@ extends Node
 ## Gameplay and UI never reference each other directly: they change state here
 ## and listen to the signals. That keeps scenes swappable (world 1 -> 2 -> 3)
 ## and gives save/load a single place to read from.
+##
+## Saving: anything in the "persist" group implements
+##   save_state() -> Dictionary   and   load_state(data: Dictionary)
+## and GameState stores each under the node's name in one JSON file.
 
 signal coins_changed(new_total: int)
 
 const BALANCE_PATH := "res://data/balance.tres"
+const SAVE_PATH := "user://save.json"
+## Bump when the save layout changes, so old saves can be migrated.
+const SAVE_VERSION := 1
+const AUTOSAVE_SEC := 10.0
 
 var balance: Balance = preload(BALANCE_PATH)
 var coins: int = 0
+## Per-node saved sections, read once at startup. Nodes in "persist" pull
+## their section from here in their own _ready().
+var loaded_sections: Dictionary = {}
 
 
 func _ready() -> void:
 	coins = balance.starting_coins
+	_load_game()
+	var timer := Timer.new()
+	timer.wait_time = AUTOSAVE_SEC
+	timer.autostart = true
+	timer.timeout.connect(save_game)
+	add_child(timer)
+
+
+func _notification(what: int) -> void:
+	# Phones rarely "quit": the OS pauses the app and may kill it later
+	# without warning. So save the moment we go to the background.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST \
+			or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		save_game()
 
 
 func add_coins(amount: int) -> void:
@@ -29,3 +54,40 @@ func spend_coins(amount: int) -> bool:
 	coins -= amount
 	coins_changed.emit(coins)
 	return true
+
+
+func save_game() -> void:
+	var sections := {}
+	for node in get_tree().get_nodes_in_group("persist"):
+		sections[String(node.name)] = node.save_state()
+	var data := {"version": SAVE_VERSION, "coins": coins, "sections": sections}
+	# Write to a temp file, then rename: if the app dies mid-write, the old
+	# save survives instead of being left half-written.
+	var tmp := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		push_warning("Save failed: %s" % FileAccess.get_open_error())
+		return
+	file.store_string(JSON.stringify(data))
+	file.close()
+	DirAccess.rename_absolute(tmp, SAVE_PATH)
+
+
+## Wipes the save and restarts the scene. Used by the DEV panel.
+func reset_game() -> void:
+	DirAccess.remove_absolute(SAVE_PATH)
+	loaded_sections = {}
+	coins = balance.starting_coins
+	coins_changed.emit(coins)
+	get_tree().reload_current_scene()
+
+
+func _load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Save file unreadable, starting fresh")
+		return
+	coins = int(parsed.get("coins", coins))
+	loaded_sections = parsed.get("sections", {})
