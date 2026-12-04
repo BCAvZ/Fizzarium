@@ -22,7 +22,7 @@ func _initialize() -> void:
 	current_scene = main
 	await _wait(0.5)
 	gs.add_growth(gs.current_world().meals_to_leave)
-	gs.day_time = gs.balance.day_length_sec
+	gs.day_time = gs.day_length()
 	await _wait(4.0)
 	main.get_node("NightPanel")._on_leap()
 	await _wait(10.0)
@@ -38,7 +38,7 @@ func _initialize() -> void:
 	_shot("1_ocean")
 	print("ocean spots: ", ocean.plant_spot_positions().size(), " feed: ", gs.feed_coins())
 	gs.add_growth(gs.current_world().meals_to_leave)
-	gs.day_time = gs.balance.day_length_sec
+	gs.day_time = gs.day_length()
 	await _wait(4.0)
 	_shot("2_ocean_night_celebrate")
 	print("can_finish: ", gs.can_finish())

@@ -21,7 +21,7 @@ const SOUNDS := {
 ## Per-sound loudness (dB) so quiet and loud source files sit together.
 const VOLUME := {
 	&"coin": -12.0, &"bubble": -10.0, &"swish": -8.0, &"click": -6.0, &"harvest": -4.0,
-	&"firework": -8.0,
+	&"firework": -8.0, &"trick": -9.0,
 }
 const POOL_SIZE := 8
 
