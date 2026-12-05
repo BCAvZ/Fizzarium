@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 			_wandering = true
 			_set_target(world.floor_point(position.x + randf_range(-160.0, 160.0)))
 	if _moving:
-		var speed := walk_speed * (0.6 if _wandering else 2.2 if _dashing else 1.0)
+		var speed := walk_speed * (0.6 if _wandering else 2.2 if _dashing else 1.0) * (1.0 + GameState.stat(&"walk"))
 		var to_target := _target - position
 		var dist := to_target.length()
 		if dist <= speed * delta:

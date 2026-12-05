@@ -66,7 +66,7 @@ func harvest() -> void:
 		_bits.append({"pos": tip + Vector2(randf_range(-8, 8), randf_range(-10, 10)),
 				"vel": Vector2(randf_range(-90, 90), randf_range(-160, -60)),
 				"life": randf_range(0.6, 1.0), "spin": randf() * TAU})
-	golden = GameState.day_number >= 2 and randf() < GOLDEN_CHANCE
+	golden = GameState.day_number >= 2 and randf() < GOLDEN_CHANCE + GameState.stat(&"golden")
 	# A quick squash-and-stretch so the tap feels like it did something.
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector2(1.25, 0.8), 0.08)

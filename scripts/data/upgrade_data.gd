@@ -20,6 +20,22 @@ extends Resource
 @export var tier: int = 0
 ## White silhouette, tinted by the tree (Kenney icon packs, CC0).
 @export var icon: Texture2D
+## Place in the skill web, in grid steps from the middle (+y = down).
+@export var pos: Vector2
+## Neighbours in the web. Owning any one of them makes this buyable (and
+## visible); `requires` counts as one more. No links at all = a starting node.
+@export var links: Array[StringName] = []
+## Small "stat" nodes: each level adds `amount` to GameState.stat(stat).
+## Big unlocks leave this empty and are checked by id in the game code.
+@export var stat: StringName
+@export var amount: float = 0.0
+
+
+func all_links() -> Array[StringName]:
+	var out := links.duplicate()
+	if requires != &"" and not out.has(requires):
+		out.append(requires)
+	return out
 
 
 func cost_at(level: int) -> int:

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/tokens_stack.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"sunny_luck"
+display_name = "Sunny luck"
+description = "+4% chance per level for a golden fruit."
+base_cost = 150
+cost_growth = 1.8
+max_level = 5
+branch = &"sun"
+icon = ExtResource("2")
+pos = Vector2(4, 0)
+links = Array[StringName]([&"faster_growth", &"long_dusk"])
+stat = &"golden"
+amount = 0.04

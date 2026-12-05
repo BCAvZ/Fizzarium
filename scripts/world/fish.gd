@@ -73,7 +73,7 @@ func eat_distance() -> float:
 
 
 func is_hungry() -> bool:
-	return since_meal >= GameState.balance.feed_cooldown_sec
+	return since_meal >= GameState.balance.feed_cooldown_sec / (1.0 + GameState.stat(&"hunger"))
 
 
 func _ready() -> void:

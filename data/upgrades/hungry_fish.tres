@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/target.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"hungry_fish"
+display_name = "Big appetite"
+description = "The fish gets hungry 15% sooner per level."
+base_cost = 80
+cost_growth = 1.9
+max_level = 4
+branch = &"sun"
+icon = ExtResource("2")
+pos = Vector2(2, 1)
+links = Array[StringName]([&"longer_days", &"warm_water"])
+stat = &"hunger"
+amount = 0.15

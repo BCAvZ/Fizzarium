@@ -12,5 +12,6 @@ base_cost = 60
 cost_growth = 2.2
 max_level = 3
 branch = &"tricks"
-tier = 0
 icon = ExtResource("2")
+pos = Vector2(-1, -2)
+links = Array[StringName]([&"crowd"])

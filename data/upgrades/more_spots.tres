@@ -12,5 +12,6 @@ base_cost = 30
 cost_growth = 1.6
 max_level = 5
 branch = &"garden"
-tier = 0
 icon = ExtResource("2")
+pos = Vector2(-1, 0)
+links = Array[StringName]([])

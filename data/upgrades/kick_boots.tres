@@ -12,5 +12,6 @@ base_cost = 90
 cost_growth = 1.0
 max_level = 1
 branch = &"tools"
-tier = 0
 icon = ExtResource("2")
+pos = Vector2(0, 2)
+links = Array[StringName]([&"quick_feet"])

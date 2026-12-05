@@ -50,6 +50,21 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/trick_ring.tres"),
 	preload("res://data/upgrades/trick_star.tres"),
 	preload("res://data/upgrades/trick_showman.tres"),
+	preload("res://data/upgrades/quick_feet.tres"),
+	preload("res://data/upgrades/crowd.tres"),
+	preload("res://data/upgrades/sweet_fruit.tres"),
+	preload("res://data/upgrades/rich_sand.tres"),
+	preload("res://data/upgrades/gold_dust.tres"),
+	preload("res://data/upgrades/fruit_feast.tres"),
+	preload("res://data/upgrades/compost.tres"),
+	preload("res://data/upgrades/warm_water.tres"),
+	preload("res://data/upgrades/morning_tip.tres"),
+	preload("res://data/upgrades/long_dusk.tres"),
+	preload("res://data/upgrades/hungry_fish.tres"),
+	preload("res://data/upgrades/sunny_luck.tres"),
+	preload("res://data/upgrades/sprinter.tres"),
+	preload("res://data/upgrades/lucky_water.tres"),
+	preload("res://data/upgrades/encore.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),
@@ -178,6 +193,10 @@ func start_next_day() -> void:
 	day_time = 0.0
 	earned_today = 0
 	new_goal()
+	# Morning tip: a little pocket money to start the day.
+	var tip := int(round(stat(&"morning") * current_world().value_mult))
+	if tip > 0:
+		add_coins(tip)
 	phase = Phase.DAY
 	phase_changed.emit(true)
 	save_game()
@@ -298,12 +317,53 @@ func has(id: StringName) -> bool:
 ## Seconds of daylight: short by default, "Longer days" adds 5 s a level so
 ## each day earns more before the shop opens.
 func day_length() -> float:
-	return balance.day_length_sec + 5.0 * level_of(&"longer_days")
+	return balance.day_length_sec + 5.0 * level_of(&"longer_days") + stat(&"day")
 
 
-## Whether this upgrade can be bought yet (its prerequisite is owned).
+## Whether this upgrade can be bought yet: a starting node, or next to one
+## you own in the skill web.
 func is_available(up: UpgradeData) -> bool:
-	return up.requires == &"" or has(up.requires)
+	var ls := up.all_links()
+	if ls.is_empty():
+		return true
+	for id in ls:
+		if has(id):
+			return true
+	return false
+
+
+## Shown in the web: owned or buyable. Everything else is fog.
+func is_revealed(up: UpgradeData) -> bool:
+	return has(up.id) or is_available(up)
+
+
+## Just past the fog: a dim "?" next to something revealed, a hint that the
+## web goes on.
+func is_teased(up: UpgradeData) -> bool:
+	if is_revealed(up):
+		return false
+	for id in up.all_links():
+		var other := upgrade_by_id(id)
+		if other and is_revealed(other):
+			return true
+	return false
+
+
+func upgrade_by_id(id: StringName) -> UpgradeData:
+	for up in upgrade_list:
+		if up.id == id:
+			return up
+	return null
+
+
+## Sum of all owned "stat" nodes of a kind (growth, value, trick, golden,
+## walk, morning, day, hunger).
+func stat(name: StringName) -> float:
+	var total := 0.0
+	for up in upgrade_list:
+		if up.stat == name:
+			total += up.amount * level_of(up.id)
+	return total
 
 
 ## Seconds between bubble-wand deliveries: 3 s, 20% quicker per level.
@@ -339,15 +399,15 @@ func plant_slot_count() -> int:
 
 
 func grow_time() -> float:
-	return balance.plant_grow_time_sec * pow(0.85, level_of(&"faster_growth"))
+	return balance.plant_grow_time_sec * pow(0.85, level_of(&"faster_growth")) / (1.0 + stat(&"growth"))
 
 
 func fruit_time() -> float:
-	return balance.fruit_regrow_time_sec * pow(0.85, level_of(&"faster_growth"))
+	return balance.fruit_regrow_time_sec * pow(0.85, level_of(&"faster_growth")) / (1.0 + stat(&"growth"))
 
 
 func feed_coins() -> int:
-	return int(round(balance.coins_per_feed * pow(1.15, level_of(&"juicier_fruit")) * current_world().value_mult))
+	return int(round(balance.coins_per_feed * pow(1.15, level_of(&"juicier_fruit")) * current_world().value_mult * (1.0 + stat(&"value"))))
 
 
 func add_coins(amount: int, earned := false) -> void:
