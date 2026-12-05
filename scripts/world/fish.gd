@@ -102,12 +102,15 @@ func _process(delta: float) -> void:
 	for f in world.fruits_node.get_children():
 		var fruit := f as Fruit
 		if fruit and fruit.thrown and not fruit.is_queued_for_deletion() \
-				and position.distance_to(fruit.position) <= eat_distance():
+				and can_reach(fruit.position):
 			# Bart's rule: a trick only counts if the fruit flies right into
 			# the mouth. Bumping Zzz's body makes it a plain meal.
-			if mouth_position().distance_to(fruit.position) > eat_distance() * 0.6:
+			# Straight into the mouth, without the fish lunging for it,
+			# pays a 1.5x bonus on top.
+			var in_mouth := mouth_position().distance_to(fruit.position) <= eat_distance() * 0.6
+			if not in_mouth:
 				fruit.clear_tricks()
-			_eat(fruit)
+			_eat(fruit, in_mouth and hunt != Hunt.DART)
 	if _hunt_process(delta):
 		queue_redraw()
 		return
@@ -238,10 +241,17 @@ func _pick_fruit() -> Fruit:
 	return best
 
 
-func _eat(fruit: Fruit) -> void:
+## Bonus for a fruit that flies straight into the mouth.
+const STRAIGHT_BONUS := 1.5
+
+
+func _eat(fruit: Fruit, straight := false) -> void:
 	var trick := fruit.trick_name
 	var count := fruit.trick_count
 	var value := fruit.seed.value_mult
+	if straight and not fruit.bubbled:
+		value *= STRAIGHT_BONUS
+		FloatingText.spawn(world, mouth_position() + Vector2(-70, -80), "Straight in! x1.5", Color("ffe27a"), 1.0, 60.0, 28)
 	if fruit.golden and trick != "":
 		value *= 4.0
 		trick = "Golden " + trick

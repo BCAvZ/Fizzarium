@@ -6,6 +6,8 @@ extends Node2D
 
 ## Water drag per second (fraction of speed kept is exp(-DRAG * dt)).
 const DRAG := 1.1
+## Drag multiplier after a trick (bounce, splash, shell...) in the same throw.
+const TRICK_GLIDE := 0.45
 const SINK_ACCEL := 60.0
 const MAX_SINK := 50.0
 ## Out of the water, things fall properly.
@@ -109,7 +111,10 @@ func _process(delta: float) -> void:
 	var in_water: bool = world.is_in_water(position)
 	if in_water:
 		# Drag slows it smoothly; exp() keeps it frame-rate independent.
-		velocity *= exp(-DRAG * delta)
+		# Once a throw has pulled off a trick, it glides more freely, so a
+		# bank shot still has the legs to reach the fish.
+		var drag := DRAG * (TRICK_GLIDE if thrown and not tricks.is_empty() else 1.0)
+		velocity *= exp(-drag * delta)
 		velocity.y = minf(velocity.y + SINK_ACCEL * delta, maxf(velocity.y, MAX_SINK))
 	else:
 		velocity.y += AIR_GRAVITY * delta
@@ -125,7 +130,7 @@ func _process(delta: float) -> void:
 			var floor_hit := normal.y <= -0.7
 			if thrown and not floor_hit and velocity.length() > 150.0:
 				add_trick("Bank shot!")
-			var bounciness := 0.6
+			var bounciness := 0.8 if thrown else 0.6
 			if floor_hit and thrown and velocity.y > 200.0:
 				# Slammed into the sand: it springs back up. Into the mouth
 				# from there is a Ground pound.
