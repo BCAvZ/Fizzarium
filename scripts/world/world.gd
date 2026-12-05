@@ -114,6 +114,8 @@ func _ready() -> void:
 	add_to_group("persist")
 	if GameState.loaded_sections.has(String(name)):
 		load_state(GameState.loaded_sections[String(name)])
+	elif GameState.world_index == 0 and GameState.day_number <= 1:
+		_starter_garden()
 	GameState.leap_requested.connect(_play_leap)
 	GameState.phase_changed.connect(func(is_day): if not is_day: combo = 0)
 	if GameState.just_arrived:
@@ -679,6 +681,20 @@ func load_state(state: Dictionary) -> void:
 	queue_redraw()
 
 
+## A brand-new game starts with a grown plant whose fruit is ripe and a
+## second one sprouting, so there's something to kick in the first seconds
+## (an empty tank made the opening feel slow).
+func _starter_garden() -> void:
+	var sd: SeedData = GameState.seed_list[0]
+	var first := _add_plant(0, sd)
+	first.growth = 1.0
+	first.fruit_progress = 1.0
+	var second := _add_plant(1, sd)
+	second.growth = 0.6
+	for p in [first, second]:
+		p.ripened.connect(func(): GameState.tutorial_event("ripe"))
+
+
 func _add_plant(spot: int, sd: SeedData) -> Plant:
 	var plant := Plant.new()
 	plant.seed = sd
@@ -699,6 +715,8 @@ func _add_fruit(at: Vector2, sd: SeedData) -> Fruit:
 
 
 func _try_plant(spot: int) -> void:
+	if plants.has(spot):
+		return
 	var at := plant_spot_positions()[spot]
 	var sd := GameState.selected_seed
 	var cost := GameState.seed_cost(sd)

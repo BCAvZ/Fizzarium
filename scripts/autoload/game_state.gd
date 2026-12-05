@@ -87,10 +87,8 @@ var loaded_sections: Dictionary = {}
 ## First-game hints, one at a time. Each step waits for the action it asks
 ## for. TUTORIAL_DONE once finished (and for saves from before hints).
 const TUTORIAL := [
-	{"wait": "planted", "text": "Tap a sandy spot to plant a seed"},
-	{"wait": "ripe", "text": "Plants grow in the sun. Wait for the fruit..."},
-	{"wait": "harvested", "text": "Tap the glowing fruit to pick it"},
-	{"wait": "fed", "text": "Swipe a fruit and Fi kicks it to the fish"},
+	{"wait": "fed", "text": "Hold the ripe fruit, swipe and let go: Fi kicks it to the fish"},
+	{"wait": "planted", "text": "Tap an empty sandy spot to plant another seed"},
 	{"wait": "", "text": "Bounce fruit off the glass into its mouth for trick shots!"},
 ]
 const TUTORIAL_DONE := 99
