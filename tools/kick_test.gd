@@ -28,26 +28,34 @@ func _initialize() -> void:
 	plant.growth = 1.0
 	plant.fruit_progress = 1.0
 	await _wait(0.2)
+	# Tap the ripe plant: Fi walks over and shakes it; the fruit drops.
 	var fruit_at: Vector2 = plant.fruit_position()
 	_mouse(fruit_at, true)
-	await _wait(0.5)
-	_motion(fruit_at + Vector2(-120, -90))
-	await _wait(0.4)
-	_shot("kick_1_charging")
-	print("charge after 0.9 s: %.2f" % world.kick_charge())
-	_mouse(fruit_at + Vector2(-120, -90), false)
-	for i in 60:
+	_mouse(fruit_at, false)
+	for i in 80:
 		await _wait(0.05)
-		if world.fruits_node.get_child_count() > 0:
+		if world.fruits_node.get_child_count() > 0 and world.avatar._kicking:
 			break
-	# A few frames right after contact show the flash, streaks and flip.
+	_shot("kick_1_shaking")
+	await _wait(1.6)
+	var dropped = world.fruits_node.get_child(0) if world.fruits_node.get_child_count() > 0 else null
+	print("dropped: ", dropped != null, " plant ripe after shake: ", plant.is_ripe())
+	print("fruit on sand: ", dropped.position.y, " floor ", world.floor_y(), " thrown ", dropped.thrown, " vel ", dropped.velocity)
+	# Swipe the fruit on the sand: the big ground kick.
+	var sand_at: Vector2 = dropped.position
+	_mouse(sand_at, true)
+	await _wait(0.05)
+	_motion(sand_at + Vector2(-140, -100))
+	await _wait(0.05)
+	_mouse(sand_at + Vector2(-140, -100), false)
+	for i in 80:
+		await _wait(0.03)
+		if dropped.thrown:
+			break
 	for i in 6:
 		_shot("kick_2_seq_%d" % i)
 		await _wait(0.05)
-	_shot("kick_2_kicked")
-	var kicked = world.fruits_node.get_child(0) if world.fruits_node.get_child_count() > 0 else null
-	print("kicked: ", kicked != null, " thrown: ", kicked.thrown if kicked else false, " velocity: ", kicked.velocity if kicked else Vector2.ZERO)
-	print("plant ripe after kick: ", plant.is_ripe())
+	print("kicked: ", dropped.thrown, " velocity: ", dropped.velocity)
 	# A loose fruit: swiping it must not launch it by itself; Fi dashes
 	# over and kicks it.
 	await _wait(1.5)

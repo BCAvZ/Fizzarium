@@ -68,6 +68,7 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/lucky_water.tres"),
 	preload("res://data/upgrades/encore.tres"),
 	preload("res://data/upgrades/glass_starfish.tres"),
+	preload("res://data/upgrades/auto_drop.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),
@@ -105,7 +106,8 @@ var loaded_sections: Dictionary = {}
 ## First-game hints, one at a time. Each step waits for the action it asks
 ## for. TUTORIAL_DONE once finished (and for saves from before hints).
 const TUTORIAL := [
-	{"wait": "fed", "text": "Hold the ripe fruit, swipe and let go: Fi kicks it to the fish"},
+	{"wait": "harvested", "text": "Tap the ripe plant: Fi shakes the fruit down"},
+	{"wait": "fed", "text": "Swipe the fruit on the sand: Fi kicks it to the fish"},
 	{"wait": "planted", "text": "Tap an empty sandy spot to plant another seed"},
 	{"wait": "", "text": "Bounce fruit off the glass into its mouth for trick shots!"},
 ]

@@ -76,6 +76,51 @@ func hop() -> void:
 	tween.tween_property(self, "_hop", 0.0, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
+## Fi grabs the plant and shakes it hard: a quick side-to-side wobble with
+## a squash on each tug. on_drop runs at the strongest shake.
+func shake(plant_x: float, on_drop: Callable) -> void:
+	face(plant_x - position.x)
+	_kicking = true
+	var tween := create_tween()
+	tween.tween_property(self, "_squash", 0.8, 0.06)
+	for i in 4:
+		var lean := (0.28 if i % 2 == 0 else -0.28) * (1.0 + i * 0.15)
+		tween.tween_property(self, "_spin", lean, 0.07)
+		tween.parallel().tween_property(self, "_squash", 0.85 if i % 2 == 0 else 1.1, 0.07)
+		if i == 2:
+			tween.tween_callback(on_drop)
+	tween.tween_property(self, "_spin", 0.0, 0.08)
+	tween.tween_property(self, "_squash", 1.0, 0.2).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func(): _kicking = false)
+
+
+## The big ground kick: a long wind-up (lean back, deep crouch), then a
+## full spinning swing with a stretch and a hop. on_hit runs mid-swing.
+func big_kick(on_hit: Callable) -> void:
+	_kicking = true
+	_spin = 0.0
+	var tween := create_tween()
+	# Wind-up: lean way back and crouch low.
+	tween.tween_property(self, "_spin", _facing * 0.5, 0.16).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(self, "_squash", 0.55, 0.16)
+	tween.tween_interval(0.06)
+	# Swing: whip through, stretch tall, leave the ground.
+	tween.tween_property(self, "_spin", -_facing * PI * 0.9, 0.12).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(self, "_squash", 1.35, 0.12)
+	tween.parallel().tween_property(self, "_hop", 40.0, 0.12).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(on_hit)
+	# Follow-through: finish the spin and drop back down.
+	tween.tween_property(self, "_spin", -_facing * TAU, 0.28)
+	tween.parallel().tween_property(self, "_hop", 0.0, 0.28).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(self, "_squash", 1.0, 0.28)
+	tween.tween_callback(func():
+		_spin = 0.0
+		landed.emit())
+	tween.tween_property(self, "_squash", 0.7, 0.05)
+	tween.tween_property(self, "_squash", 1.0, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func(): _kicking = false)
+
+
 ## The jump-kick: Fi leaps up to `height`, calls on_peak at the top (the
 ## kick itself), then drops back down with a little squash on landing.
 func jump_kick(height: float, on_peak: Callable) -> void:
