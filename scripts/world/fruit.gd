@@ -9,6 +9,7 @@ const DRAG := 1.1
 ## Drag multiplier after a trick (bounce, splash, shell...) in the same throw.
 const TRICK_GLIDE := 0.45
 const SINK_ACCEL := 60.0
+const DROP_GRAVITY := 1100.0
 const MAX_SINK := 50.0
 ## Out of the water, things fall properly.
 const AIR_GRAVITY := 900.0
@@ -45,10 +46,13 @@ var world: Node2D
 var _time := randf() * TAU
 ## Fruit left lying on the sand fades away after this long, so the tank
 ## doesn't fill up with old fruit.
-const SAND_LIFE := 8.0
+const SAND_LIFE := 16.0
 var _on_sand := 0.0
 ## Held still while the player aims it and Fi runs over to kick it. Lets
 ## go by itself after a few seconds in case the kick never comes.
+## Shaken off a plant: falls quickly to the sand (no water drag) and
+## lands with a little bounce, ready to be kicked.
+var dropping := false
 var held := false:
 	set(v):
 		held = v
@@ -66,6 +70,7 @@ func pop_from(start: Vector2) -> void:
 
 
 func flick(v: Vector2) -> void:
+	dropping = false
 	velocity = v
 	thrown = true
 	clear_tricks()
@@ -113,9 +118,13 @@ func _process(delta: float) -> void:
 		# Drag slows it smoothly; exp() keeps it frame-rate independent.
 		# Once a throw has pulled off a trick, it glides more freely, so a
 		# bank shot still has the legs to reach the fish.
-		var drag := DRAG * (TRICK_GLIDE if thrown and not tricks.is_empty() else 1.0)
-		velocity *= exp(-drag * delta)
-		velocity.y = minf(velocity.y + SINK_ACCEL * delta, maxf(velocity.y, MAX_SINK))
+		if dropping:
+			velocity.y += DROP_GRAVITY * delta
+			velocity.x *= exp(-2.0 * delta)
+		else:
+			var drag := DRAG * (TRICK_GLIDE if thrown and not tricks.is_empty() else 1.0)
+			velocity *= exp(-drag * delta)
+			velocity.y = minf(velocity.y + SINK_ACCEL * delta, maxf(velocity.y, MAX_SINK))
 	else:
 		velocity.y += AIR_GRAVITY * delta
 	var next := position + velocity * delta
@@ -131,6 +140,15 @@ func _process(delta: float) -> void:
 			if thrown and not floor_hit and velocity.length() > 150.0:
 				add_trick("Bank shot!")
 			var bounciness := 0.8 if thrown else 0.6
+			if dropping and floor_hit:
+				# Little bounces under gravity until it settles on the sand.
+				bounciness = 0.3
+				if velocity.y < 150.0:
+					dropping = false
+					bounciness = 0.0
+				else:
+					world.burst_bubbles(clamped, 2)
+					Sfx.play(&"plant", 0.1, -6.0, 1.3)
 			if floor_hit and thrown and velocity.y > 200.0:
 				# Slammed into the sand: it springs back up. Into the mouth
 				# from there is a Ground pound.

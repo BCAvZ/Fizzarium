@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = &"shell_basket"
 display_name = "Shell basket"
-description = "One harvest tap picks every ripe fruit."
+description = "One shake drops every ripe fruit in the tank."
 base_cost = 220
 cost_growth = 1.0
 max_level = 1

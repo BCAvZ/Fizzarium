@@ -433,18 +433,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var spot := _spot_at(point)
 	var target: Vector2
-	if spot >= 0 and plants.has(spot) and plants[spot].is_ripe():
-		# Start a kick: Fi heads over now, the swipe decides the rest.
-		_kick_plant = plants[spot]
-		_kick_charge_start = _time
-		_drag_start = point
-		_kick_point = point
-		var kx := plant_spot_positions()[spot].x
-		target = floor_point(kx + (-20.0 if avatar.position.x < kx else 20.0))
-		_on_arrival = Callable()
-		avatar.walk_to(target)
-		_show_tap_marker(target)
-		return
 	if spot >= 0:
 		# Stand beside the plant (on the side Fi comes from), then act.
 		var spot_x := plant_spot_positions()[spot].x
@@ -574,7 +562,14 @@ func _kick_loose(fruit: Fruit, v: Vector2) -> void:
 		return
 	avatar.face(v.x)
 	var height := clampf(avatar.position.y - fruit.position.y - 30.0, 10.0, 420.0)
-	avatar.jump_kick(height, func():
+	var kick := func(on_hit: Callable):
+		# Fruit on the sand gets the big wind-up kick; fruit up in the
+		# water gets the leap.
+		if height < 50.0:
+			avatar.big_kick(on_hit)
+		else:
+			avatar.jump_kick(height, on_hit)
+	kick.call(func():
 		if not is_instance_valid(fruit):
 			return
 		fruit.held = false
@@ -679,13 +674,18 @@ func _interact_with_spot(spot: int) -> void:
 	if not plants.has(spot):
 		_try_plant(spot)
 	elif plants[spot].is_ripe():
-		if GameState.has(&"shell_basket"):
-			# Shell basket: one tap picks every ripe fruit in the bowl.
-			for i in plants:
-				if plants[i].is_ripe():
-					_harvest(plants[i])
-		else:
-			_harvest(plants[spot])
+		# Fi shakes the plant and the fruit drops to the sand.
+		var plant := plants[spot]
+		avatar.shake(plant.position.x, func():
+			if GameState.has(&"shell_basket"):
+				# Shell basket: one shake drops every ripe fruit in the tank.
+				for i in plants:
+					if plants[i].is_ripe():
+						_drop_fruit(plants[i])
+			elif plant.is_ripe():
+				_drop_fruit(plant))
+		for k in 4:
+			get_tree().create_timer(k * 0.07).timeout.connect(func(): plant.poke(260.0 if k % 2 == 0 else -260.0))
 
 
 ## Everything about this world that should survive closing the app.
@@ -737,8 +737,6 @@ func _starter_garden() -> void:
 	first.fruit_progress = 1.0
 	var second := _add_plant(1, sd)
 	second.growth = 0.6
-	for p in [first, second]:
-		p.ripened.connect(func(): GameState.tutorial_event("ripe"))
 
 
 func _add_plant(spot: int, sd: SeedData) -> Plant:
@@ -748,6 +746,7 @@ func _add_plant(spot: int, sd: SeedData) -> Plant:
 	plant.position = plant_spot_positions()[spot]
 	plants_node.add_child(plant)
 	plants[spot] = plant
+	plant.ripened.connect(_on_plant_ripened.bind(plant))
 	return plant
 
 
@@ -773,11 +772,27 @@ func _try_plant(spot: int) -> void:
 	var plant := _add_plant(spot, sd)
 	plant.pop_in()
 	burst_bubbles(at, 4)
-	plant.ripened.connect(func(): GameState.tutorial_event("ripe"))
 	GameState.tutorial_event("planted")
 	Sfx.play(&"plant")
 	FloatingText.spawn(self, at, "-%d" % cost, Color("ffe27a"))
 	queue_redraw()
+
+
+## Shakes a fruit loose: it drops to the sand, ready to kick.
+func _drop_fruit(plant: Plant) -> Fruit:
+	var fruit := _harvest(plant)
+	fruit.velocity = Vector2(randf_range(-40.0, 40.0), 120.0)
+	fruit.dropping = true
+	return fruit
+
+
+## Auto-drop upgrade: ripe fruit falls off by itself after a moment.
+func _on_plant_ripened(plant: Plant) -> void:
+	GameState.tutorial_event("ripe")
+	if GameState.has(&"auto_drop"):
+		get_tree().create_timer(0.8).timeout.connect(func():
+			if is_instance_valid(plant) and plant.is_ripe():
+				_drop_fruit(plant))
 
 
 func _harvest(plant: Plant) -> Fruit:
