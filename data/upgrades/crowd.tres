@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/star.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"crowd"
+display_name = "Crowd pleaser"
+description = "Trick shots pay 10% more per level."
+base_cost = 20
+cost_growth = 1.7
+max_level = 5
+branch = &"tricks"
+icon = ExtResource("2")
+pos = Vector2(0, -1)
+links = Array[StringName]([&"more_spots", &"longer_days"])
+stat = &"trick"
+amount = 0.1

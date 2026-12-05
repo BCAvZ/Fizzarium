@@ -583,7 +583,7 @@ func _on_fish_ate(at: Vector2, trick_name: String, trick_count: int, value_mult:
 		# Each extra different trick in the same throw adds one more step,
 		# and Showman adds 20% per level on top.
 		amount *= 1 + combo + (trick_count - 1)
-		amount = int(round(amount * (1.0 + 0.2 * GameState.level_of(&"trick_showman"))))
+		amount = int(round(amount * (1.0 + 0.2 * GameState.level_of(&"trick_showman") + GameState.stat(&"trick"))))
 		var label := trick_name if combo == 1 else "%s  Combo x%d!" % [trick_name, combo + 1]
 		FloatingText.spawn(self, at + Vector2(-60, -40), label, Color("9dffb0"))
 		# The chime climbs a step with every link in the chain.

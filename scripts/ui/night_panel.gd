@@ -89,8 +89,7 @@ func _refresh_card() -> void:
 	card_level.text = "Level %d / %d" % [level, up.max_level] if up.max_level > 1 else ("Owned" if level > 0 else "One-time unlock")
 	card_desc.text = up.description
 	if not GameState.is_available(up):
-		var req := tree._find(up.requires)
-		buy_button.text = "Needs %s" % (req.display_name if req else "more")
+		buy_button.text = "Buy a neighbour first"
 		buy_button.disabled = true
 	elif level >= up.max_level:
 		buy_button.text = "Maxed"

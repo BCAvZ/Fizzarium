@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/resource_wheat.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"rich_sand"
+display_name = "Rich sand"
+description = "Plants grow 10% faster per level."
+base_cost = 20
+cost_growth = 1.7
+max_level = 5
+branch = &"garden"
+icon = ExtResource("2")
+pos = Vector2(-2, -1)
+links = Array[StringName]([&"more_spots", &"sweet_fruit"])
+stat = &"growth"
+amount = 0.1
