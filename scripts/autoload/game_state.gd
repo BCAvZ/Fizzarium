@@ -24,6 +24,8 @@ signal tutorial_changed
 signal goal_changed
 ## Today's goal was reached; the reward is already added.
 signal goal_completed(reward: int)
+## A lifetime milestone was reached: its text, for a toast.
+signal milestone_reached(text: String)
 
 enum Phase { DAY, NIGHT }
 
@@ -218,7 +220,42 @@ func new_goal() -> void:
 
 
 ## Gameplay reports what happened; counts and "best so far" kinds differ.
+## Lifetime milestones: permanent little bonuses for things you keep doing
+## anyway, so every session ticks something forward. Same stats as the
+## skill web's small nodes.
+const MILESTONES := [
+	{"kind": "meals", "n": 10, "stat": &"value", "amount": 0.05, "text": "10 meals: fruit worth 5% more"},
+	{"kind": "tricks", "n": 5, "stat": &"trick", "amount": 0.1, "text": "5 trick shots: tricks pay 10% more"},
+	{"kind": "combo", "n": 3, "stat": &"growth", "amount": 0.05, "text": "x3 combo: plants grow 5% faster"},
+	{"kind": "meals", "n": 50, "stat": &"value", "amount": 0.05, "text": "50 meals: fruit worth 5% more"},
+	{"kind": "chain", "n": 1, "stat": &"trick", "amount": 0.1, "text": "First Double trick: tricks pay 10% more"},
+	{"kind": "golden", "n": 3, "stat": &"golden", "amount": 0.02, "text": "3 golden fruit: +2% golden chance"},
+	{"kind": "tricks", "n": 25, "stat": &"day", "amount": 3.0, "text": "25 trick shots: days last 3 s longer"},
+	{"kind": "combo", "n": 6, "stat": &"growth", "amount": 0.1, "text": "x6 combo: plants grow 10% faster"},
+	{"kind": "meals", "n": 200, "stat": &"value", "amount": 0.1, "text": "200 meals: fruit worth 10% more"},
+	{"kind": "chain", "n": 10, "stat": &"trick", "amount": 0.15, "text": "10 multi-tricks: tricks pay 15% more"},
+	{"kind": "golden", "n": 15, "stat": &"value", "amount": 0.1, "text": "15 golden fruit: fruit worth 10% more"},
+	{"kind": "tricks", "n": 100, "stat": &"golden", "amount": 0.03, "text": "100 trick shots: +3% golden chance"},
+]
+## Lifetime counts per kind (combo keeps the best), and reached milestones.
+var lifetime: Dictionary = {}
+var milestones_done: Array = []
+
+
+func _count_lifetime(kind: String, value: int) -> void:
+	if kind == "combo":
+		lifetime[kind] = maxi(int(lifetime.get(kind, 0)), value)
+	else:
+		lifetime[kind] = int(lifetime.get(kind, 0)) + value
+	for i in MILESTONES.size():
+		var m: Dictionary = MILESTONES[i]
+		if m.kind == kind and not milestones_done.has(i) and int(lifetime[kind]) >= m.n:
+			milestones_done.append(i)
+			milestone_reached.emit(m.text)
+
+
 func goal_event(kind: String, value := 1) -> void:
+	_count_lifetime(kind, value)
 	if goal.is_empty() or goal.done or goal.kind != kind:
 		return
 	if kind == "combo":
@@ -363,6 +400,9 @@ func stat(name: StringName) -> float:
 	for up in upgrade_list:
 		if up.stat == name:
 			total += up.amount * level_of(up.id)
+	for i in milestones_done:
+		if i < MILESTONES.size() and MILESTONES[i].stat == name:
+			total += MILESTONES[i].amount
 	return total
 
 
@@ -436,6 +476,7 @@ func save_game() -> void:
 		"earned_today": earned_today, "upgrades": upgrade_levels,
 		"world": world_index, "zzz_growth": zzz_growth, "finished": finished,
 		"goal": goal, "tutorial": tutorial_step,
+		"lifetime": lifetime, "milestones": milestones_done,
 	}
 	# Write to a temp file, then rename: if the app dies mid-write, the old
 	# save survives instead of being left half-written.
@@ -459,6 +500,8 @@ func reset_game() -> void:
 	earned_today = 0
 	phase = Phase.DAY
 	upgrade_levels = {}
+	lifetime = {}
+	milestones_done = []
 	selected_seed = seed_list[0]
 	world_index = 0
 	zzz_growth = 0.0
@@ -491,6 +534,10 @@ func _load_game() -> void:
 	phase = Phase.NIGHT if parsed.get("night", false) else Phase.DAY
 	earned_today = int(parsed.get("earned_today", 0))
 	goal = parsed.get("goal", {})
+	lifetime = parsed.get("lifetime", {})
+	milestones_done = []
+	for i in parsed.get("milestones", []):
+		milestones_done.append(int(i))
 	if not goal.is_empty():
 		goal.target = int(goal.target)  # JSON numbers load as floats
 		goal.progress = int(goal.progress)

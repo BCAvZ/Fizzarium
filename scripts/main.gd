@@ -48,6 +48,7 @@ func _ready() -> void:
 	$HUD.add_child(goal_label)
 	GameState.goal_changed.connect(_update_goal)
 	GameState.goal_completed.connect(_on_goal_completed)
+	GameState.milestone_reached.connect(_on_milestone)
 	GameState.phase_changed.connect(func(_d): _update_goal())
 	_update_goal()
 	_build_hint()
@@ -99,6 +100,12 @@ func _on_goal_completed(reward: int) -> void:
 	var tween := create_tween()
 	tween.tween_property(goal_label, "scale", Vector2(1.15, 1.15), 0.12)
 	tween.tween_property(goal_label, "scale", Vector2.ONE, 0.3)
+
+
+func _on_milestone(text: String) -> void:
+	Sfx.play(&"buy", 0.0)
+	var at := get_viewport_rect().size * Vector2(0.5, 0.42) - Vector2(220, 0)
+	FloatingText.spawn($World, at, "Milestone! " + text, Color("ffe27a"), 2.4, 70.0, 34)
 
 
 func _update_day_label() -> void:

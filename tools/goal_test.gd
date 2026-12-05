@@ -54,6 +54,16 @@ func _initialize() -> void:
 	for d in 4:
 		gs.start_next_day()
 		print("day ", gs.day_number, " goal: ", gs.goal_text())
+	# Lifetime milestones: 10 meals gives +5% fruit value, once.
+	gs.lifetime = {}
+	gs.milestones_done = []
+	var got := []
+	gs.milestone_reached.connect(func(t): got.append(t))
+	var before: int = gs.feed_coins()
+	for i in 12:
+		gs.goal_event("meals")
+	print("milestones: ", got, " value stat: ", gs.stat(&"value"), " feed ", before, " -> ", gs.feed_coins())
+	await create_timer(1.0).timeout
 	quit()
 
 
