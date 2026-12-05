@@ -83,6 +83,9 @@ func _build_hint() -> void:
 
 func _update_hint() -> void:
 	_hint.text = GameState.tutorial_text()
+	if Desktop.is_desktop():
+		# Same hints, PC words: you click and drag with a mouse.
+		_hint.text = _hint.text.replace("Tap ", "Click ").replace("Hold the ripe fruit, swipe", "Click and hold the ripe fruit, drag")
 	_hint.visible = _hint.text != "" and GameState.is_day()
 	_hint.pivot_offset = _hint.size / 2.0
 

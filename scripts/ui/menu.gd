@@ -53,13 +53,31 @@ func _process(delta: float) -> void:
 ## Android back button: close the top panel, or open the menu.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _credits.visible:
-			_credits.visible = false
-			_pause.visible = true
-		elif _pause.visible:
-			_close_pause()
-		elif not _title.visible:
-			_open_pause()
+		_back()
+
+
+## Esc on PC does what the back button does on Android; on the title
+## screen, Enter or Space starts like a click.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	var key := (event as InputEventKey).keycode
+	if key == KEY_ESCAPE:
+		_back()
+		get_viewport().set_input_as_handled()
+	elif _title.visible and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not (event as InputEventKey).alt_pressed:
+		_start()
+		get_viewport().set_input_as_handled()
+
+
+func _back() -> void:
+	if _credits.visible:
+		_credits.visible = false
+		_pause.visible = true
+	elif _pause.visible:
+		_close_pause()
+	elif not _title.visible:
+		_open_pause()
 
 
 # --- Title -------------------------------------------------------------------
@@ -88,7 +106,7 @@ func _build_title() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 40)
 	box.add_child(spacer)
-	var play := _button("Tap to play", _start, 34)
+	var play := _button("Click to play" if Desktop.is_desktop() else "Tap to play", _start, 34)
 	play.custom_minimum_size = Vector2(320, 80)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(play)
@@ -123,11 +141,19 @@ func _build_pause() -> void:
 	box.add_child(_toggle("Rain and water sounds", Sfx.ambience_enabled, func(on):
 		Sfx.ambience_enabled = on
 		Sfx.save_settings()))
+	if Desktop.is_desktop():
+		box.add_child(_toggle("Fullscreen (F11)", Desktop.fullscreen, func(on):
+			Desktop.set_fullscreen(on)))
 	box.add_child(_button("Credits", func():
 		_pause.visible = false
 		_credits.visible = true))
 	_reset_button = _button("Start over", _on_reset)
 	box.add_child(_reset_button)
+	if Desktop.is_desktop():
+		# Phones close apps from the system; a PC game needs its own exit.
+		box.add_child(_button("Save and quit", func():
+			GameState.save_game()
+			get_tree().quit()))
 
 
 func _open_pause() -> void:
@@ -151,7 +177,7 @@ func _close_pause() -> void:
 func _on_reset() -> void:
 	if not _reset_armed:
 		_reset_armed = true
-		_reset_button.text = "Tap again to erase everything"
+		_reset_button.text = ("Click" if Desktop.is_desktop() else "Tap") + " again to erase everything"
 		return
 	_pause.visible = false
 	get_tree().paused = false

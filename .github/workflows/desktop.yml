@@ -1,0 +1,86 @@
+# Builds the PC versions (Windows and Linux) on every push and pull request.
+# Download them from the run's "Artifacts" section, unzip and run
+# Fizzarium.exe (Windows) or Fizzarium.x86_64 (Linux).
+#
+# Steam: once the game has a Steam App ID, add it as a repository variable
+# named STEAM_APP_ID (Settings > Secrets and variables > Actions > Variables).
+# The build then bundles the GodotSteam GDExtension so achievements work.
+# Without it the builds are plain, Steam-free desktop games.
+name: Desktop build
+
+on:
+  push:
+    branches: [main, 3d]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOTSTEAM_URL: https://codeberg.org/godotsteam/godotsteam/releases/download/v4.24-gde/godotsteam-4.24-gdextension-plugin-4.4.zip
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          curl -fsSL -o /tmp/tpl.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/tpl.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Add GodotSteam (only once a Steam App ID exists)
+        if: vars.STEAM_APP_ID != ''
+        run: |
+          curl -fsSL -o /tmp/godotsteam.zip "$GODOTSTEAM_URL"
+          unzip -q /tmp/godotsteam.zip -d /tmp/godotsteam
+          cp -r /tmp/godotsteam/addons .
+          ls addons/godotsteam
+
+      - name: Import project
+        # Run twice: the first pass on a clean checkout logs preload errors
+        # that the second pass, with the import cache built, does not.
+        run: |
+          ~/godot/godot --headless --path . --import || true
+          ~/godot/godot --headless --path . --import
+
+      - name: Export Windows and Linux
+        run: |
+          mkdir -p build/windows build/linux
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/Fizzarium.exe
+          ~/godot/godot --headless --path . --export-release "Linux" build/linux/Fizzarium.x86_64
+          test -f build/windows/Fizzarium.exe
+          test -f build/linux/Fizzarium.x86_64
+          if [ -n "${{ vars.STEAM_APP_ID }}" ]; then
+            echo "${{ vars.STEAM_APP_ID }}" > build/windows/steam_appid.txt
+            echo "${{ vars.STEAM_APP_ID }}" > build/linux/steam_appid.txt
+          fi
+          ls -la build/windows build/linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fizzarium-windows-${{ github.sha }}
+          path: build/windows/
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fizzarium-linux-${{ github.sha }}
+          path: build/linux/
+          retention-days: 30
