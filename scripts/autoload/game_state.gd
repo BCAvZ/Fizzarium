@@ -67,6 +67,7 @@ var upgrade_list: Array[UpgradeData] = [
 	preload("res://data/upgrades/sprinter.tres"),
 	preload("res://data/upgrades/lucky_water.tres"),
 	preload("res://data/upgrades/encore.tres"),
+	preload("res://data/upgrades/glass_starfish.tres"),
 ]
 var seed_list: Array[SeedData] = [
 	preload("res://data/seeds/kelp_berry.tres"),

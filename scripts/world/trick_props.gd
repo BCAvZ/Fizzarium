@@ -25,6 +25,11 @@ const DEFAULTS := {
 	&"star": [Vector2(0.7, -0.1), Vector2(-0.75, -0.05)],
 }
 const UPGRADE_OF := {&"shell": &"trick_shells", &"ring": &"trick_ring", &"star": &"trick_star"}
+## Glass starfish: stuck to the inside of the side glass, half-way down.
+## A fruit that banks off the glass right there gets a "Starfish smack!".
+const WALL_STAR_R := 34.0
+const WALL_REACH := 58.0
+var _wall_hit_time := {}
 
 var world: Node2D
 ## Each prop: {kind: StringName, u: Vector2 (water units)}.
@@ -138,6 +143,32 @@ func touch(fruit: Fruit, next: Vector2) -> Vector2:
 	return next
 
 
+## Where the glass starfish sit (right side first, then left).
+func wall_stars() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := mini(GameState.level_of(&"glass_starfish"), 2)
+	var mid := _mid()
+	for i in n:
+		var side := 1.0 if i == 0 else -1.0
+		var far := Vector2(world.bowl_center.x + side * (world.data.bowl_radius + 200.0), mid.y - _half_depth() * 0.2)
+		var edge: Vector2 = world.clamp_to_water(far, 4.0)
+		out.append(edge - Vector2(side * WALL_STAR_R * 0.55, 0))
+	return out
+
+
+## Called by a fruit when it banks off the glass at `at`.
+func glass_hit(fruit: Fruit, at: Vector2) -> void:
+	var stars := wall_stars()
+	for i in stars.size():
+		if stars[i].distance_to(at) <= WALL_REACH and fruit.thrown:
+			fruit.add_trick("Starfish smack!")
+			fruit.velocity *= STAR_KICK
+			_wall_hit_time[i] = _time
+			Sfx.play(&"bubble", 0.2, -3.0, 1.5)
+			world.burst_bubbles(stars[i], 5)
+			return
+
+
 # --- Arrange mode ------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -208,6 +239,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var ws := wall_stars()
+	for i in ws.size():
+		var since: float = _time - _wall_hit_time.get(i, -10.0)
+		var pop := 1.0 + maxf(0.0, 0.3 - since) * 2.0
+		_draw_wall_star(ws[i], pop, 1.0 if i == 0 else -1.0)
 	for i in props.size():
 		var p := props[i]
 		var c := pos_of(p)
@@ -269,6 +305,29 @@ func _draw_star(c: Vector2, pop: float) -> void:
 		var a := spin - PI / 2.0 + k * TAU / 5.0
 		draw_circle(c + Vector2(cos(a), sin(a)) * r * 0.65, 3.0, Color("ffe2b0"))
 	draw_circle(c, r * 0.25, Color("ffd08a"))
+
+
+## A starfish clinging to the glass, arms splayed, waving one gently.
+func _draw_wall_star(c: Vector2, pop: float, side: float) -> void:
+	var r := WALL_STAR_R * pop
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := -PI / 2.0 + k * PI / 5.0
+		var rr := r * (1.2 if k % 2 == 0 else 0.5)
+		if k == 2 or k == 8:
+			a += sin(_time * 2.0 + side) * 0.12  # a little wave
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	draw_colored_polygon(pts, Color("ff5f93"))
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color("c94a78"), 2.5, true)
+	for k in 5:
+		var a := -PI / 2.0 + k * TAU / 5.0
+		for j in 3:
+			draw_circle(c + Vector2(cos(a), sin(a)) * r * (0.35 + j * 0.25), 2.2, Color("ffd1e0"))
+	# Two little eyes, looking out at the fish.
+	draw_circle(c + Vector2(-6, -3), 3.5, Color.WHITE)
+	draw_circle(c + Vector2(6, -3), 3.5, Color.WHITE)
+	draw_circle(c + Vector2(-6 - side, -3), 1.6, Color(0.2, 0.2, 0.3))
+	draw_circle(c + Vector2(6 - side, -3), 1.6, Color(0.2, 0.2, 0.3))
 
 
 func _draw_ring(c: Vector2) -> void:
