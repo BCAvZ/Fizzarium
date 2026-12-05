@@ -85,6 +85,8 @@ var _plankton: Array[Vector3] = []
 var _glow_layer: Node2D
 ## Shells, rings and starfish from the Tricks branch.
 var props: TrickProps
+## The occasional seagull overhead: kick a fruit into it for a Gull shot.
+var gull: Seagull
 const DECOR := {
 	"rock_a": preload("res://assets/sprites/rock_a.png"),
 	"rock_b": preload("res://assets/sprites/rock_b.png"),
@@ -104,6 +106,10 @@ func _ready() -> void:
 	props.world = self
 	add_child(props)
 	move_child(props, 2)  # over the water light, under plants, fish and Fi
+	gull = Seagull.new()
+	gull.world = self
+	gull.z_index = 5
+	add_child(gull)
 	avatar.world = self
 	avatar.position = floor_point(bowl_center.x)
 	fish.world = self
@@ -134,6 +140,10 @@ func _process(delta: float) -> void:
 	darkness.color = Color.WHITE.lerp(Color(0.32, 0.38, 0.62), _dark)
 	_update_rain(delta)
 	_update_bubble_wand(delta)
+	if gull.is_flying():
+		for f in fruits_node.get_children():
+			if f.thrown and not is_in_water(f.position):
+				gull.try_hit(f)
 	_update_bubbles(delta)
 	if _kick_plant:
 		_update_kick_aim()  # the line grows as the charge builds
@@ -172,7 +182,16 @@ func _on_fi_landed() -> void:
 	_effects.append({"kind": "dust", "pos": avatar.position, "age": 0.0, "dir": Vector2.ZERO, "power": 1.0})
 
 
+func _update_sparks(delta: float) -> void:
+	for sp in _sparks:
+		sp[0] += sp[1] * delta
+		sp[1] = sp[1] * exp(-1.6 * delta) + Vector2(0, 160.0 * delta)
+		sp[2] -= delta
+	_sparks = _sparks.filter(func(sp): return sp[2] > 0.0)
+
+
 func _update_juice(delta: float) -> void:
+	_update_sparks(delta)
 	for e in _effects:
 		e.age += delta
 	_effects = _effects.filter(func(e): return e.age < 0.5)
@@ -195,6 +214,11 @@ func _update_juice(delta: float) -> void:
 
 
 func _draw_overlay() -> void:
+	for sp in _sparks:
+		var a: float = clampf(sp[2] / 1.3, 0.0, 1.0)
+		var col: Color = sp[3]
+		_overlay.draw_circle(sp[0], 3.5 * a + 1.0, Color(col, a))
+		_overlay.draw_line(sp[0], sp[0] - (sp[1] as Vector2) * 0.05, Color(col, a * 0.6), 2.0, true)
 	for e in _effects:
 		var t: float = e.age / 0.5
 		var pos: Vector2 = e.pos
@@ -572,6 +596,25 @@ func _perfect_kick(fruit: Fruit) -> Vector2:
 ## x6. A plain meal you fed (or Zzz snatched) breaks the chain; bubble-wand
 ## meals don't count either way, so automation never punishes you.
 const MAX_COMBO := 5
+## Four or more different tricks in one throw: a huge bonus and fireworks.
+const MEGA_TRICKS := 4
+const MEGA_BONUS := 3
+## Firework sparks: pos, vel, life, colour.
+var _sparks: Array = []
+
+
+func _mega_celebration(at: Vector2) -> void:
+	FloatingText.spawn(self, at + Vector2(-200, -140), "MEGA BAZOOKA BONUS! x%d" % MEGA_BONUS, Color("ffd34d"), 2.4, 90.0, 52)
+	_shake = SHAKE_TIME * 2.0
+	var top := _water_surface_y()
+	for b in 6:
+		get_tree().create_timer(b * 0.28).timeout.connect(func():
+			var c := Vector2(bowl_center.x + randf_range(-0.8, 0.8) * data.bowl_radius, top - randf_range(30.0, 130.0))
+			var col := Color.from_hsv(randf(), 0.6, 1.0)
+			Sfx.play(&"firework", 0.25, randf_range(-4.0, 2.0))
+			for k in 36:
+				var a := k / 36.0 * TAU
+				_sparks.append([c, Vector2(cos(a), sin(a)) * randf_range(160.0, 300.0), 1.3, col]))
 var combo := 0
 
 
@@ -583,6 +626,9 @@ func _on_fish_ate(at: Vector2, trick_name: String, trick_count: int, value_mult:
 		# Each extra different trick in the same throw adds one more step,
 		# and Showman adds 20% per level on top.
 		amount *= 1 + combo + (trick_count - 1)
+		if trick_count >= MEGA_TRICKS:
+			amount *= MEGA_BONUS
+			_mega_celebration(at)
 		amount = int(round(amount * (1.0 + 0.2 * GameState.level_of(&"trick_showman") + GameState.stat(&"trick"))))
 		var label := trick_name if combo == 1 else "%s  Combo x%d!" % [trick_name, combo + 1]
 		FloatingText.spawn(self, at + Vector2(-60, -40), label, Color("9dffb0"))

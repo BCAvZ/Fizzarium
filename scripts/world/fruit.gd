@@ -138,6 +138,8 @@ func _process(delta: float) -> void:
 				bounciness = 0.8
 				world.burst_bubbles(clamped, 4)
 			velocity = velocity.bounce(normal) * bounciness if normal != Vector2.ZERO else Vector2.ZERO
+			if not floor_hit and world.props:
+				world.props.glass_hit(self, clamped)
 			next = clamped
 		if thrown and velocity.length() < 40.0:
 			thrown = false

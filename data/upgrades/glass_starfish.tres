@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/icons/star.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"glass_starfish"
+display_name = "Glass starfish"
+description = "A starfish clings to the side glass. Bank a fruit off it for a Starfish smack trick (and a speed boost). Level 2 adds one on the other side."
+base_cost = 120
+cost_growth = 2.5
+max_level = 2
+branch = &"tricks"
+icon = ExtResource("2")
+pos = Vector2(2, -2)
+links = Array[StringName]([&"trick_star", &"crowd"])
