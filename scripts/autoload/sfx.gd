@@ -40,6 +40,7 @@ const SETTINGS_PATH := "user://settings.cfg"
 ## Settings live apart from the save game, so "Start over" keeps them.
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)  # keep other sections (display) stored beside it
 	cfg.set_value("audio", "sfx", sfx_enabled)
 	cfg.set_value("audio", "ambience", ambience_enabled)
 	cfg.save(SETTINGS_PATH)

@@ -18,6 +18,8 @@ config/quit_on_go_back=false
 
 GameState="*res://scripts/autoload/game_state.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
+Desktop="*res://scripts/autoload/desktop.gd"
+SteamBridge="*res://scripts/autoload/steam_bridge.gd"
 
 [display]
 
